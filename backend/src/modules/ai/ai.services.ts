@@ -13,11 +13,13 @@ export class SttService {
   private log = new Logger('STT');
 
   get enabled() {
-    return !!process.env.OPENAI_API_KEY;
+    return !!process.env.OPENAI_API_KEY || !!process.env.GEMINI_API_KEY;
   }
 
+  /** OpenAI kaliti bo'lsa — Whisper, bo'lmasa — Gemini (audio'ni ham tushunadi) */
   async transcribe(audio: Buffer, filename = 'voice.ogg'): Promise<string> {
-    if (!this.enabled) throw new BadRequestException('OPENAI_API_KEY sozlanmagan — ovoz ishlamaydi');
+    if (!this.enabled) throw new BadRequestException('OPENAI_API_KEY yoki GEMINI_API_KEY sozlanmagan — ovoz ishlamaydi');
+    if (!process.env.OPENAI_API_KEY) return this.transcribeGemini(audio, filename);
     const form = new FormData();
     form.append('file', new Blob([new Uint8Array(audio)]), filename);
     form.append('model', process.env.STT_MODEL || 'whisper-1');
@@ -38,6 +40,53 @@ export class SttService {
     const data = (await res.json()) as { text: string };
     return data.text.trim();
   }
+
+  private async transcribeGemini(audio: Buffer, filename: string): Promise<string> {
+    const ext = filename.split('.').pop()?.toLowerCase() ?? 'ogg';
+    const mime = ({ ogg: 'audio/ogg', oga: 'audio/ogg', mp3: 'audio/mp3', m4a: 'audio/mp4', wav: 'audio/wav' } as Record<string, string>)[ext] ?? 'audio/ogg';
+    try {
+      const text = await gemini(
+        [
+          { text: "Bu oshxona kassiri yuborgan o'zbekcha ovozli xabar (menyu yoki xarajatlar). Aytilgan so'zlarni o'zbek lotin yozuvida aniq yozib ber. Narxlarni raqam bilan yoz (\"o'ttiz besh ming\" → \"35 ming\"). Faqat matnni qaytar, izoh qo'shma." },
+          { inline_data: { mime_type: mime, data: audio.toString('base64') } },
+        ],
+        { temperature: 0 },
+      );
+      return text.trim();
+    } catch (e) {
+      this.log.error(`Gemini STT xato: ${(e as Error).message}`);
+      throw new BadRequestException("Ovozni tanib bo'lmadi");
+    }
+  }
+}
+
+// =====================================================================
+// Gemini (Google AI Studio) — bitta yordamchi: matn yoki audio → matn
+// =====================================================================
+type GeminiPart = { text: string } | { inline_data: { mime_type: string; data: string } };
+
+export async function gemini(
+  parts: GeminiPart[],
+  opts: { system?: string; json?: boolean; temperature?: number } = {},
+): Promise<string> {
+  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY ?? '', 'content-type': 'application/json' },
+    body: JSON.stringify({
+      ...(opts.system ? { systemInstruction: { parts: [{ text: opts.system }] } } : {}),
+      contents: [{ role: 'user', parts }],
+      generationConfig: {
+        temperature: opts.temperature ?? 0,
+        ...(opts.json ? { responseMimeType: 'application/json' } : {}),
+      },
+    }),
+  });
+  if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
+  if (!text) throw new Error("Gemini bo'sh javob qaytardi");
+  return text;
 }
 
 // =====================================================================
@@ -52,7 +101,21 @@ export interface ParseResult {
 export class MenuParserService {
   private log = new Logger('MenuParser');
 
+  /** Qaysi AI ishlatiladi: Gemini → Claude → oddiy regex */
+  static provider(): 'gemini' | 'claude' | 'simple' {
+    if (process.env.GEMINI_API_KEY) return 'gemini';
+    if (process.env.ANTHROPIC_API_KEY) return 'claude';
+    return 'simple';
+  }
+
   async parse(text: string, categoryNames: string[]): Promise<ParseResult> {
+    if (process.env.GEMINI_API_KEY) {
+      try {
+        return await this.parseWithGemini(text, categoryNames);
+      } catch (e) {
+        this.log.warn(`Gemini xato, keyingi parserga o'tildi: ${(e as Error).message}`);
+      }
+    }
     if (process.env.ANTHROPIC_API_KEY) {
       try {
         return await this.parseWithClaude(text, categoryNames);
@@ -63,23 +126,13 @@ export class MenuParserService {
     return this.parseSimple(text, categoryNames);
   }
 
+  private async parseWithGemini(text: string, categoryNames: string[]): Promise<ParseResult> {
+    const raw = await gemini([{ text }], { system: systemPrompt(categoryNames), json: true });
+    return normalizeParsed(raw);
+  }
+
   private async parseWithClaude(text: string, categoryNames: string[]): Promise<ParseResult> {
-    const system = `Sen oshxona kassasi uchun yordamchisan. Foydalanuvchi o'zbek tilida (lotin yoki kirill, og'zaki, xatolar bilan) menyu aytadi.
-Vazifang: ovqatlar ro'yxatini JSON ko'rinishida qaytarish.
-
-Qoidalar:
-- Narx so'mda butun son. "35 ming" = 35000, "o'ttiz besh ming" = 35000, "35" (kontekstda ming nazarda tutilsa) = 35000, "3 yarim ming" = 3500.
-- Agar "yarim porsiya X" yoki "yarimtasi X" deyilsa — halfPrice ga yoz.
-- categoryName: mavjud kategoriyalardan eng mosini tanla: ${JSON.stringify(categoryNames)}.
-  Suyuq ovqatlar (sho'rva, mastava, moshxo'rda, chuchvara sho'rva) -> suyuq kategoriya; quyuq (osh, lag'mon, kabob, manti...) -> quyuq; choy/suv/kompot/sharbat -> ichimlik; non/somsa -> non/somsa.
-  Mos kategoriya bo'lmasa — yangi qisqa nom o'ylab top.
-- Ovqat nomini to'g'ri o'zbek lotin imlosida, bosh harf bilan yoz ("qozonkabob" -> "Qozon kabob", "shorva" -> "Sho'rva", "lagmon" -> "Lag'mon").
-- "porsiya", "porsasi", "narxi" kabi so'zlarni nomga qo'shma.
-- replaceToday: agar matnda "bugungi menyu", "bugun", "bugunga" kabi so'z bo'lsa true, aks holda false.
-- Faqat JSON qaytar, boshqa hech narsa yozma.
-
-Format:
-{"replaceToday": true, "items": [{"name": "Qozon kabob", "price": 35000, "categoryName": "Quyuq", "halfPrice": null}]}`;
+    const system = systemPrompt(categoryNames);
 
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -98,19 +151,7 @@ Format:
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
     const data = (await res.json()) as { content: { type: string; text?: string }[] };
     const raw = data.content.find((c) => c.type === 'text')?.text ?? '';
-    const json = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
-    const parsed = JSON.parse(json) as ParseResult;
-    return {
-      replaceToday: !!parsed.replaceToday,
-      items: (parsed.items ?? [])
-        .filter((i) => i && i.name && Number(i.price) > 0)
-        .map((i) => ({
-          name: String(i.name).trim().slice(0, 80),
-          price: Math.round(Number(i.price)),
-          categoryName: String(i.categoryName || 'Boshqa').trim().slice(0, 64),
-          halfPrice: i.halfPrice ? Math.round(Number(i.halfPrice)) : null,
-        })),
-    };
+    return normalizeParsed(raw);
   }
 
   /**
@@ -145,6 +186,43 @@ Format:
     if (/go.?sht|guruch|salat|qo.?shimcha/.test(n)) return pick(/qo.?shimcha/, "Qo'shimcha");
     return pick(/quyuq/, 'Quyuq');
   }
+}
+
+/** Claude va Gemini uchun umumiy ko'rsatma */
+function systemPrompt(categoryNames: string[]): string {
+  return `Sen oshxona kassasi uchun yordamchisan. Foydalanuvchi o'zbek tilida (lotin yoki kirill, og'zaki, xatolar bilan) menyu aytadi.
+Vazifang: ovqatlar ro'yxatini JSON ko'rinishida qaytarish.
+
+Qoidalar:
+- Narx so'mda butun son. "35 ming" = 35000, "o'ttiz besh ming" = 35000, "35" (kontekstda ming nazarda tutilsa) = 35000, "3 yarim ming" = 3500.
+- Agar "yarim porsiya X" yoki "yarimtasi X" deyilsa — halfPrice ga yoz.
+- categoryName: mavjud kategoriyalardan eng mosini tanla: ${JSON.stringify(categoryNames)}.
+  Suyuq ovqatlar (sho'rva, mastava, moshxo'rda, chuchvara sho'rva) -> suyuq kategoriya; quyuq (osh, lag'mon, kabob, manti...) -> quyuq; choy/suv/kompot/sharbat -> ichimlik; non/somsa -> non/somsa.
+  Mos kategoriya bo'lmasa — yangi qisqa nom o'ylab top.
+- Ovqat nomini to'g'ri o'zbek lotin imlosida, bosh harf bilan yoz ("qozonkabob" -> "Qozon kabob", "shorva" -> "Sho'rva", "lagmon" -> "Lag'mon").
+- "porsiya", "porsasi", "narxi" kabi so'zlarni nomga qo'shma.
+- replaceToday: agar matnda "bugungi menyu", "bugun", "bugunga" kabi so'z bo'lsa true, aks holda false.
+- Faqat JSON qaytar, boshqa hech narsa yozma.
+
+Format:
+{"replaceToday": true, "items": [{"name": "Qozon kabob", "price": 35000, "categoryName": "Quyuq", "halfPrice": null}]}`;
+}
+
+/** AI javobidan JSON'ni ajratib, tekshirib, tozalash */
+function normalizeParsed(raw: string): ParseResult {
+  const json = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
+  const parsed = JSON.parse(json) as ParseResult;
+  return {
+    replaceToday: !!parsed.replaceToday,
+    items: (parsed.items ?? [])
+      .filter((i) => i && i.name && Number(i.price) > 0)
+      .map((i) => ({
+        name: String(i.name).trim().slice(0, 80),
+        price: Math.round(Number(i.price)),
+        categoryName: String(i.categoryName || 'Boshqa').trim().slice(0, 64),
+        halfPrice: i.halfPrice ? Math.round(Number(i.halfPrice)) : null,
+      })),
+  };
 }
 
 // =====================================================================

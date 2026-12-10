@@ -34,7 +34,8 @@ export class AiController {
 
   @Get('status')
   status() {
-    return { stt: this.stt.enabled, llm: !!process.env.ANTHROPIC_API_KEY };
+    const provider = MenuParserService.provider();
+    return { stt: this.stt.enabled, llm: provider !== 'simple', provider };
   }
 
   /** Yozma matndan qoralama (WebApp ichidagi "AI bilan qo'shish") */

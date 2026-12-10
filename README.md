@@ -126,6 +126,7 @@ ngrok http 3000
 
 | O'zgaruvchi | Nima uchun | Bo'lmasa |
 |---|---|---|
+| `GEMINI_API_KEY` | **Bitta kalit bilan ikkalasi:** matndan menyuni ajratish va ovozli xabarni matnga aylantirish (bepul tarifi bor, aistudio.google.com) | Pastdagilar yoki oddiy parser |
 | `OPENAI_API_KEY` | Ovozli xabarni matnga aylantirish (Whisper, `language=uz`) | Ovoz o'chiq, matn ishlaydi |
 | `ANTHROPIC_API_KEY` | Matndan menyuni aqlli ajratish ("o'ttiz besh ming", "qozonkabob" → "Qozon kabob", kategoriya tanlash) | Oddiy regex parser ishlaydi: `Osh 35 ming, sho'rva 30000` |
 
