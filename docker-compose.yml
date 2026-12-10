@@ -1,0 +1,18 @@
+# Faqat Postgres. Backend va frontend'ni o'zingiz `npm` bilan ishga tushirasiz.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: oshxona
+      POSTGRES_PASSWORD: oshxona
+      POSTGRES_DB: oshxona
+      TZ: Asia/Tashkent
+    ports:
+      # 5432 band bo'lsa: DB_PORT=5433 docker compose up -d  (backend/.env dagi DB_PORT ham shunday bo'lsin)
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
