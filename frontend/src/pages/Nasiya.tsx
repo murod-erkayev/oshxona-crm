@@ -5,6 +5,7 @@ import { flush, isAdmin, useStore } from '../lib/store';
 import { alertDialog, haptic } from '../lib/tg';
 import { ReasonSheet } from '../components/ReasonSheet';
 import { useBack } from '../lib/back';
+import { Icon } from '../components/Icon';
 
 const dt = (iso: string) => {
   const d = new Date(iso);
@@ -44,7 +45,7 @@ export function Nasiya() {
   return (
     <div className="page">
       <div className="stat big debt-total">
-        <small>📒 Jami qarz</small>
+        <small><Icon n="book" /> Jami qarz</small>
         {fmt(data?.totalDebt ?? 0)}
         <small>{data ? `${data.customers.filter((c) => c.debt > 0).length} ta qarzdor` : ''}</small>
       </div>
@@ -52,8 +53,8 @@ export function Nasiya() {
       {err && <p className="warn">{err}</p>}
 
       <div className="search-row">
-        <input className="input" placeholder="🔍 Ism yoki telefon" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="btn btn-primary" onClick={() => setAdding(true)}>➕</button>
+        <input className="input" placeholder="Ism yoki telefon" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="btn btn-primary" onClick={() => setAdding(true)} aria-label="Yangi mijoz"><Icon n="plus" /></button>
       </div>
       <div className="chips">
         <button className={`chip ${onlyDebt ? 'active' : ''}`} onClick={() => setOnlyDebt(true)}>Qarzdorlar</button>
@@ -61,7 +62,7 @@ export function Nasiya() {
       </div>
 
       {data && !shown.length && (
-        <p className="empty">{onlyDebt ? "Qarzdorlar yo'q ✅" : "Mijoz yo'q. Kassada «📒 Nasiya» bosilganda qo'shiladi."}</p>
+        <p className="empty">{onlyDebt ? "Qarzdorlar yo'q" : "Mijoz yo'q. Kassada «Nasiya» bosilganda qo'shiladi."}</p>
       )}
 
       <div className="receipts">
@@ -131,11 +132,11 @@ function CustomerSheet({ id, onClose }: { id: number; onClose: () => void }) {
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet sheet-tall" onClick={(e) => e.stopPropagation()}>
         <div className="receipt-head">
-          <h3>📒 {d.customer.name}</h3>
-          {admin && <button className="link" onClick={() => setEdit(true)}>✏️</button>}
+          <h3><Icon n="book" /> {d.customer.name}</h3>
+          {admin && <button className="link" onClick={() => setEdit(true)} aria-label="Tahrirlash"><Icon n="edit" /></button>}
         </div>
         {d.customer.phone && (
-          <p className="muted">📞 <a href={`tel:${d.customer.phone}`}>{d.customer.phone}</a></p>
+          <p className="muted"><Icon n="phone" /> <a href={`tel:${d.customer.phone}`}>{d.customer.phone}</a></p>
         )}
 
         <div className="stat big">
@@ -155,8 +156,8 @@ function CustomerSheet({ id, onClose }: { id: number; onClose: () => void }) {
           {d.debt > 0 && <button className="btn" onClick={() => setAmount(fmt(d.debt))}>Hammasi</button>}
         </div>
         <div className="pay-row">
-          <button className="pay pay-cash" disabled={!amount || busy} onClick={() => pay('cash')}>💵 Naqd</button>
-          <button className="pay pay-card" disabled={!amount || busy} onClick={() => pay('card')}>💳 Karta</button>
+          <button className="pay pay-cash" disabled={!amount || busy} onClick={() => pay('cash')}><Icon n="cash" /> Naqd</button>
+          <button className="pay pay-card" disabled={!amount || busy} onClick={() => pay('card')}><Icon n="card" /> Karta</button>
         </div>
 
         <h3 className="history-title">Tarix</h3>
@@ -165,7 +166,7 @@ function CustomerSheet({ id, onClose }: { id: number; onClose: () => void }) {
           <div key={`${h.kind}${h.id}`} className={`history-row ${h.canceled ? 'canceled' : ''}`}>
             <div className="history-main">
               <small className="muted">{dt(h.at)}</small>
-              <span>{h.kind === 'order' ? `🍽 ${h.text}` : `📥 To'lov · ${h.text}`}</span>
+              <span>{h.kind === 'order' ? h.text : `To'lov · ${h.text}`}</span>
               {h.canceled && <small className="muted">bekor: {h.cancelReason}</small>}
             </div>
             <div className="history-sum">

@@ -6,6 +6,7 @@ import { alertDialog, haptic, tg } from '../lib/tg';
 import { Numpad } from '../components/Numpad';
 import { CustomerPicker } from '../components/CustomerPicker';
 import { useBack } from '../lib/back';
+import { Icon, PAY_META, PayLabel } from '../components/Icon';
 
 interface CartLine {
   key: string;
@@ -22,10 +23,6 @@ interface Confirm {
   customer?: Customer;
 }
 
-const PAY_NAME: Record<PaymentType, string> = { cash: 'Naqd', card: 'Karta', debt: 'Nasiya' };
-
-const PAY_ICON: Record<PaymentType, string> = { cash: '💵', card: '💳', debt: '📒' };
-
 const TODAY_TAB = -1;
 
 export function Kassa() {
@@ -36,10 +33,10 @@ export function Kassa() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [numpad, setNumpad] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
-  const [saved, setSaved] = useState('');
+  const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
   const [saveTpl, setSaveTpl] = useState(false);
   const [picker, setPicker] = useState(false);
-  const savedTimer = useRef<number>();
+  const toastTimer = useRef<number>();
   useBack(() => setConfirm(null), !!confirm);
 
   const todayItems = useMemo(() => items.filter((i) => i.isToday), [items]);
@@ -82,8 +79,23 @@ export function Kassa() {
     setNumpad(false);
   };
 
+  const remove = (key: string) => {
+    haptic.medium();
+    setCart((c) => c.filter((l) => l.key !== key));
+  };
+
+  const flash = (ok: boolean, text: string) => {
+    setToast({ ok, text });
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 1500);
+  };
+
   const pay = (pay: PaymentType, customer?: Customer) => {
-    if (!cart.length) return;
+    // Tugmalar xiralashib turmaydi: bo'sh bo'lsa nima qilish kerakligini aytamiz
+    if (!cart.length) {
+      haptic.error();
+      return flash(false, 'Avval ovqatni tanlang');
+    }
     if (pay === 'debt' && !customer) return setPicker(true);
     setPicker(false);
     haptic.medium();
@@ -103,9 +115,7 @@ export function Kassa() {
     haptic.success();
     setConfirm(null);
     setCart([]);
-    setSaved(`${fmt(total)} · ${PAY_NAME[pay]}${customer ? ` · ${customer.name}` : ''}`);
-    window.clearTimeout(savedTimer.current);
-    savedTimer.current = window.setTimeout(() => setSaved(''), 1500);
+    flash(true, `${fmt(total)} · ${PAY_META[pay].name}${customer ? ` · ${customer.name}` : ''}`);
   };
 
   // Uzoq bosish = yarim porsiya qo'shish
@@ -117,7 +127,7 @@ export function Kassa() {
       <div className="tabs">
         {todayItems.length > 0 && (
           <button className={`tab ${tab === TODAY_TAB ? 'active' : ''}`} onClick={() => setTab(TODAY_TAB)}>
-            ⭐ Bugun
+            <Icon n="star" /> Bugun
           </button>
         )}
         {categories.map((c) => (
@@ -141,8 +151,10 @@ export function Kassa() {
               {m.photoUrl && <img src={m.photoUrl} alt="" loading="lazy" />}
               <span className="tile-name">{m.name}</span>
               <span className="tile-price">{fmt(m.price)}</span>
-              {m.stock !== null && <span className="tile-stock">{m.stock} qoldi</span>}
-              {q ? <span className="badge">{fmtQty(q)}</span> : null}
+              {m.stock !== null && <span className={`tile-stock ${soldOut ? 'out' : ''}`}>{soldOut ? 'tugadi' : `${m.stock} qoldi`}</span>}
+              {/* key — har bosishda son qayta "sakraydi": qo'shilgani bilinadi */}
+              {q ? <span className="badge" key={q}>{fmtQty(q)}</span> : null}
+              <span className="tile-plus"><Icon n="plus" /></span>
             </button>
           );
         })}
@@ -164,6 +176,7 @@ export function Kassa() {
                   <span>{fmtQty(l.qty)}</span>
                   <button onClick={() => change(l.key, 0.5)}>+½</button>
                   <button className="plus1" onClick={() => change(l.key, 1)}>+1</button>
+                  <button className="line-del" aria-label={`${l.name} — o'chirish`} onClick={() => remove(l.key)}><Icon n="x" /></button>
                 </div>
               </div>
             ))}
@@ -171,12 +184,12 @@ export function Kassa() {
         )}
 
         <div className="cart-bar">
-          <button className="icon-btn" onClick={() => setNumpad(true)} title="Kalkulyator">🧮</button>
+          <button className="tool-btn" onClick={() => setNumpad(true)}><Icon n="calc" size={22} />Kalkulyator</button>
           {admin && cart.length > 1 && (
-            <button className="icon-btn" onClick={() => setSaveTpl(true)} title="Shablon qilib saqlash">📌</button>
+            <button className="tool-btn" onClick={() => setSaveTpl(true)}><Icon n="bookmark" size={22} />Shablon</button>
           )}
           {cart.length > 0 && (
-            <button className="icon-btn" onClick={() => { haptic.medium(); setCart([]); }} title="Tozalash">🗑</button>
+            <button className="tool-btn danger" onClick={() => { haptic.medium(); setCart([]); }}><Icon n="trash" size={22} />O'chirish</button>
           )}
           <div className="cart-total">
             <small>Jami</small>
@@ -184,18 +197,18 @@ export function Kassa() {
           </div>
         </div>
         <div className="pay-row">
-          <button className="pay pay-cash" disabled={!cart.length} onClick={() => pay('cash')}>💵 NAQD</button>
-          <button className="pay pay-card" disabled={!cart.length} onClick={() => pay('card')}>💳 KARTA</button>
-          <button className="pay pay-debt" disabled={!cart.length} onClick={() => pay('debt')}>📒<small>NASIYA</small></button>
+          <button className="pay pay-cash" onClick={() => pay('cash')}><Icon n="cash" size={26} /> NAQD</button>
+          <button className="pay pay-card" onClick={() => pay('card')}><Icon n="card" size={26} /> KARTA</button>
+          <button className="pay pay-debt" onClick={() => pay('debt')}><Icon n="book" size={24} /><small>NASIYA</small></button>
         </div>
       </div>
 
-      {saved && <div className="toast" role="status">✅ {saved}</div>}
+      {toast && <div className={`toast ${toast.ok ? 'ok' : ''}`} role="status">{toast.ok && <Icon n="check" />} {toast.text}</div>}
 
       {confirm && (
         <div className="sheet-backdrop confirm-backdrop" onClick={() => setConfirm(null)}>
           <div className="confirm" role="dialog" aria-modal="true" aria-label="To'lovni tasdiqlash" onClick={(e) => e.stopPropagation()}>
-            <span className={`confirm-pay ${confirm.pay}`}>{PAY_ICON[confirm.pay]} {PAY_NAME[confirm.pay]}</span>
+            <span className={`confirm-pay ${confirm.pay}`}><PayLabel type={confirm.pay} /></span>
             <div className="confirm-sum">{fmt(total)} <small>so'm</small></div>
             {confirm.customer && <div className="confirm-customer">{confirm.customer.name} qarziga yoziladi</div>}
             <ul className="confirm-items">
@@ -258,7 +271,7 @@ function SaveTemplate({ lines, total, onClose, onSaved }: { lines: CartLine[]; t
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <h3>📌 Shablon qilib saqlash</h3>
+        <h3><Icon n="bookmark" /> Shablon qilib saqlash</h3>
         <p className="muted">Keyingi safar bitta bosish bilan qo'shiladi. Narxi: <b>{fmt(total)}</b></p>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
         <div className="row-btns">

@@ -8,6 +8,7 @@ import { escapeHtml } from '../../common/notify';
 import { localHour, localTimeStr, rangeOf, todayStr } from '../../common/time';
 import { DebtPayment, Expense, MenuItem, Order } from '../../database/entities';
 import { ExpensesModule, ExpensesService } from '../expenses/expenses.module';
+import { StaffService } from '../../auth/staff.service';
 
 const WEEKDAYS = ['yakshanba', 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba'];
 const PAY_NAME: Record<string, string> = { cash: 'Naqd', card: 'Karta', debt: 'Nasiya' };
@@ -23,6 +24,8 @@ export interface Summary {
   ordersCount: number;
   canceledCount: number;
   canceledSum: number;
+  /** Kim nechta chekni bekor qilgan */
+  canceledBy: { name: string; count: number; sum: number }[];
   avgCheck: number;
   /** Davrda qaytarilgan qarzlar (kassaga tushgan pul) */
   debtPaid: { cash: number; card: number };
@@ -49,6 +52,7 @@ export class ReportsService {
     @InjectRepository(DebtPayment) private payments: Repository<DebtPayment>,
     @InjectRepository(MenuItem) private menu: Repository<MenuItem>,
     private expensesSvc: ExpensesService,
+    private staff: StaffService,
   ) {}
 
   private load(from: string, to: string) {
@@ -120,6 +124,15 @@ export class ReportsService {
       days.set(d, dr);
     }
 
+    const who = new Map<string, { name: string; count: number; sum: number }>();
+    for (const o of canceled) {
+      const name = this.staff.nameOf(o.canceledBy) ?? "noma'lum";
+      const w = who.get(name) ?? { name, count: 0, sum: 0 };
+      w.count++;
+      w.sum += o.total;
+      who.set(name, w);
+    }
+
     const expenseItems = new Map<string, { name: string; amount: number }>();
     for (const e of expenseList.items) {
       const row = expenseItems.get(e.name.toLowerCase()) ?? { name: e.name, amount: 0 };
@@ -138,6 +151,7 @@ export class ReportsService {
       ordersCount: active.length,
       canceledCount: canceled.length,
       canceledSum: canceled.reduce((s, o) => s + o.total, 0),
+      canceledBy: [...who.values()].sort((x, y) => y.sum - x.sum),
       avgCheck: active.length ? Math.round(total / active.length) : 0,
       debtPaid: {
         cash: paid.filter((p) => p.method === 'cash').reduce((s, p) => s + p.amount, 0),
@@ -175,7 +189,10 @@ export class ReportsService {
     if (s.expenses) {
       lines.push(``, `💸 Xarajat: ${formatSum(s.expenses)}`, `${s.profit >= 0 ? '🟢' : '🔴'} <b>Foyda: ${formatSum(s.profit)}</b> so'm`);
     }
-    if (s.canceledCount) lines.push(``, `↩️ Bekor qilingan: <b>${s.canceledCount} ta — ${formatSum(s.canceledSum)}</b> so'm`);
+    if (s.canceledCount) {
+      lines.push(``, `↩️ Bekor qilingan: <b>${s.canceledCount} ta — ${formatSum(s.canceledSum)}</b> so'm`);
+      for (const w of s.canceledBy.slice(0, 5)) lines.push(`   👤 ${escapeHtml(w.name)}: ${w.count} ta — ${formatSum(w.sum)}`);
+    }
     if (from === to && from === todayStr() && s.stock.length) {
       lines.push(``, `📦 Qoldiq: ${s.stock.map((x) => `${escapeHtml(x.name)} ${x.stock}`).join(', ')}`);
     }
@@ -279,7 +296,7 @@ export class ReportsService {
         { header: 'Tarkibi', key: 'items', width: 44 },
         { header: 'Summa', key: 'total', width: 14 },
         { header: 'Sabab', key: 'reason', width: 30 },
-        { header: 'Kim (TG ID)', key: 'by', width: 14 },
+        { header: 'Kim bekor qilgan', key: 'by', width: 24 },
       ];
       for (const o of canceled) {
         cc.addRow({
@@ -290,7 +307,7 @@ export class ReportsService {
           items: o.items.map((i) => `${i.name} x${Number(i.qty)}`).join(', '),
           total: o.total,
           reason: o.cancelReason ?? '',
-          by: o.canceledBy ? String(o.canceledBy) : '',
+          by: this.staff.nameOf(o.canceledBy) ?? '',
         });
       }
       cc.getRow(1).font = { bold: true };

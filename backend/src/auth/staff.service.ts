@@ -50,6 +50,14 @@ export class StaffService implements OnModuleInit {
     return s?.active ? s : null;
   }
 
+  /** Chek va hisobotda "kim" uchun. O'chirilgan ishchining ismi ham chiqadi */
+  nameOf(id: number | null | undefined): string | null {
+    if (!id) return null;
+    const s = this.byId.get(id);
+    if (this.isSuper(id)) return s?.name || 'Super admin';
+    return s ? `${s.name || `ID ${id}`} (${s.role})` : `ID ${id}`;
+  }
+
   list(): Staff[] {
     return [...this.byId.values()].filter((s) => s.active).sort((a, b) => a.role.localeCompare(b.role) || a.name.localeCompare(b.name));
   }

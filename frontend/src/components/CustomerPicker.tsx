@@ -4,6 +4,7 @@ import { fmt } from '../lib/money';
 import { cachedCustomers, loadCustomers } from '../lib/store';
 import { alertDialog } from '../lib/tg';
 import { useBack } from '../lib/back';
+import { Icon } from './Icon';
 
 /** Kassada "📒 Nasiya" bosilganda: kimning hisobiga yoziladi */
 export function CustomerPicker({ total, onPick, onClose }: { total: number; onPick: (c: Customer) => void; onClose: () => void }) {
@@ -37,7 +38,7 @@ export function CustomerPicker({ total, onPick, onClose }: { total: number; onPi
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet sheet-tall" onClick={(e) => e.stopPropagation()}>
-        <h3>📒 Nasiyaga yozish — {fmt(total)} so'm</h3>
+        <h3><Icon n="book" /> Nasiyaga yozish — {fmt(total)} so'm</h3>
         <input className="input" autoFocus placeholder="Ism yoki telefon..." value={q} onChange={(e) => { setQ(e.target.value); setAdding(false); }} />
 
         <div className="picker-list">
@@ -54,7 +55,7 @@ export function CustomerPicker({ total, onPick, onClose }: { total: number; onPi
         </div>
 
         {q.trim() && !adding && !list.some((c) => c.name.toLowerCase() === q.trim().toLowerCase()) && (
-          <button className="btn wide" onClick={() => setAdding(true)}>➕ Yangi mijoz: «{q.trim()}»</button>
+          <button className="btn wide" onClick={() => setAdding(true)}><Icon n="plus" /> Yangi mijoz: «{q.trim()}»</button>
         )}
         {adding && (
           <div className="card">

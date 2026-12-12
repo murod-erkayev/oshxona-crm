@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, Draft } from '../lib/api';
 import { alertDialog, haptic } from '../lib/tg';
 import { MAX_SEC, Recording, startRecording } from '../lib/voice';
+import { Icon } from './Icon';
 
 type Phase = 'idle' | 'rec' | 'busy';
 
@@ -113,7 +114,7 @@ export function VoiceButton({ onDraft }: { onDraft: (d: Draft) => void }) {
   const release = () => {
     if (phase === 'rec' && away) {
       abort();
-      setTip('❌ Golos bekor qilindi');
+      setTip('Golos bekor qilindi');
     } else finish();
   };
 
@@ -121,7 +122,7 @@ export function VoiceButton({ onDraft }: { onDraft: (d: Draft) => void }) {
     job.current++;
     haptic.medium();
     setPhase('idle');
-    setTip('❌ Golos bekor qilindi');
+    setTip('Golos bekor qilindi');
   };
 
   return (
@@ -135,13 +136,13 @@ export function VoiceButton({ onDraft }: { onDraft: (d: Draft) => void }) {
         onPointerCancel={abort}
         onContextMenu={(e) => e.preventDefault()}
       >
-        {phase === 'idle' && '🎤 Bosib turib gapiring'}
-        {phase === 'rec' && away && "❌ Qo'yib yuborsangiz bekor bo'ladi"}
-        {phase === 'rec' && !away && `🔴 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} · qo'yib yuborsangiz ketadi`}
-        {phase === 'busy' && '✨ AI ajratyapti, 1 daqiqagacha kuting'}
+        {phase === 'idle' && <><Icon n="mic" size={24} /> Bosib turib gapiring</>}
+        {phase === 'rec' && away && "Qo'yib yuborsangiz bekor bo'ladi"}
+        {phase === 'rec' && !away && `● ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} · qo'yib yuborsangiz ketadi`}
+        {phase === 'busy' && 'AI ajratyapti, 1 daqiqagacha kuting'}
       </button>
       {phase === 'rec' && <small className="muted voice-tip">Bekor qilish uchun barmoqni tugmadan chetga suring</small>}
-      {phase === 'busy' && <button className="btn voice-cancel" onClick={cancelBusy}>❌ Bekor qilish</button>}
+      {phase === 'busy' && <button className="btn voice-cancel" onClick={cancelBusy}><Icon n="x" /> Bekor qilish</button>}
       {tip && <small className="muted voice-tip">{tip}</small>}
     </>
   );

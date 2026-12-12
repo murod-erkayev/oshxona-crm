@@ -48,6 +48,9 @@ export interface ServerOrder extends Omit<OrderPayload, 'items'> {
   canceled: boolean;
   canceledAt: string | null;
   cancelReason: string | null;
+  createdBy: number;
+  createdByName: string | null;
+  canceledByName: string | null;
   customer: { id: number; name: string } | null;
   items: (OrderLine & { lineTotal: number })[];
 }
@@ -62,6 +65,7 @@ export interface Summary {
   ordersCount: number;
   canceledCount: number;
   canceledSum: number;
+  canceledBy?: { name: string; count: number; sum: number }[];
   avgCheck: number;
   debtPaid: { cash: number; card: number };
   expenses: number;

@@ -38,6 +38,7 @@ import { formatSum, lineTotal } from '../../common/money';
 import { escapeHtml, NotifyService, whoHtml } from '../../common/notify';
 import { dayRange, localTimeStr, todayStr } from '../../common/time';
 import { Customer, MenuItem, Order, OrderItem } from '../../database/entities';
+import { StaffService } from '../../auth/staff.service';
 
 export const PAY_LABEL: Record<string, string> = { cash: '💵 naqd', card: '💳 karta', debt: '📒 nasiya' };
 
@@ -76,6 +77,7 @@ export class OrdersService {
     @InjectRepository(Order) private repo: Repository<Order>,
     @InjectRepository(MenuItem) private menu: Repository<MenuItem>,
     private notify: NotifyService,
+    private staff: StaffService,
   ) {}
 
   /**
@@ -165,13 +167,14 @@ export class OrdersService {
   }
 
   /** Kunlik cheklar ro'yxati (oxirgisi birinchi) */
-  list(date = todayStr()) {
+  async list(date = todayStr()) {
     const [from, to] = dayRange(date);
-    return this.repo.find({
+    const rows = await this.repo.find({
       where: { createdAt: Between(from, to) },
       relations: { items: true, customer: true },
       order: { createdAt: 'DESC' },
     });
+    return rows.map((o) => ({ ...o, createdByName: this.staff.nameOf(o.createdBy), canceledByName: this.staff.nameOf(o.canceledBy) }));
   }
 
   private async stockOf(ids: number[]): Promise<Map<number, MenuItem>> {
@@ -214,8 +217,8 @@ export class OrdersController {
 
   @Post('sync') sync(@Body() dto: SyncDto, @CurrentUser() user: TgUser) { return this.s.sync(dto.orders, user); }
   @Get() list(@Query('date') date?: string) { return this.s.list(date); }
-  /** Faqat admin */
-  @Roles() @Post(':id/cancel') cancel(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelDto, @CurrentUser() u: TgUser) {
+  /** Kassir ham qila oladi: sabab majburiy, kim qilgani yoziladi va adminlarga darhol xabar boradi */
+  @Post(':id/cancel') cancel(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelDto, @CurrentUser() u: TgUser) {
     return this.s.cancel(id, dto.reason, u);
   }
 }

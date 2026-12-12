@@ -66,7 +66,7 @@ small { font-size: 12px; }
 .content { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
 .page { flex: 1; overflow-y: auto; padding: 12px 12px 24px; }
 .bottom-nav { display: flex; background: var(--bg); border-top: 1px solid rgba(127,127,127,.15); padding-bottom: var(--bottom); }
-.bottom-nav button { flex: 1; padding: 8px 0 6px; display: flex; flex-direction: column; align-items: center; font-size: 20px; opacity: .55; }
+.bottom-nav button { flex: 1; padding: 8px 0 6px; display: flex; flex-direction: column; align-items: center; font-size: 20px; opacity: .8; }
 .bottom-nav button span { font-size: 11px; margin-top: 2px; }
 .bottom-nav button.active { opacity: 1; color: var(--accent); }
 .center-screen { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
@@ -92,9 +92,9 @@ small { font-size: 12px; }
   background: var(--bg); border-radius: var(--radius);
   display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; text-align: left;
   box-shadow: 0 1px 2px rgba(0,0,0,.06); overflow: hidden; touch-action: manipulation;
-  transition: transform .06s;
 }
-.tile:active { transform: scale(.96); }
+/* scale ishlatilmaydi: iPhone'da bosilgandan keyin yozuv xira bo'lib qolishi mumkin */
+.tile:active { background: color-mix(in srgb, var(--accent) 18%, var(--bg)); }
 .grid-big .tile { min-height: 110px; }
 .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .9; }
 .tile img ~ .tile-name, .tile img ~ .tile-price { position: relative; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
@@ -103,8 +103,9 @@ small { font-size: 12px; }
 .tile-price { font-size: 13px; color: var(--hint); margin-top: 2px; }
 .grid-big .tile-price { font-size: 15px; }
 .tile-stock { position: absolute; top: 6px; left: 8px; font-size: 11px; background: rgba(0,0,0,.55); color: #fff; padding: 1px 6px; border-radius: 8px; }
-.tile.in-cart { outline: 2.5px solid var(--accent); }
-.tile.sold-out { opacity: .45; }
+.tile.in-cart { outline: 2.5px solid var(--accent); outline-offset: -2.5px; }
+.tile-stock.out { background: var(--danger); font-weight: 700; }
+.tile.sold-out .tile-name, .tile.sold-out .tile-price { text-decoration: line-through; }
 .badge {
   position: absolute; top: 6px; right: 6px; min-width: 26px; height: 26px; padding: 0 6px;
   border-radius: 13px; background: var(--accent); color: var(--accent-text);
@@ -122,7 +123,10 @@ small { font-size: 12px; }
 .stepper .plus1 { background: var(--accent); color: var(--accent-text); }
 .stepper span { min-width: 30px; text-align: center; font-weight: 700; font-size: 17px; }
 
+.line-del { color: var(--danger-t); background: none !important; min-width: 34px !important; }
 .cart-bar { display: flex; align-items: center; gap: 6px; }
+.tool-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 62px; height: 48px; padding: 0 6px; border-radius: 12px; background: var(--bg2); font-size: 11px; font-weight: 600; flex-shrink: 0; }
+.tool-btn.danger { color: var(--danger-t); }
 .icon-btn { width: 42px; height: 42px; border-radius: 12px; background: var(--bg2); font-size: 18px; flex-shrink: 0; }
 .cart-total { margin-left: auto; text-align: right; font-size: 28px; font-weight: 800; display: flex; flex-direction: column; line-height: 1; }
 .cart-total small { color: var(--hint); font-weight: 400; margin-bottom: 2px; }
@@ -198,7 +202,7 @@ textarea.input { resize: none; }
 .menu-row img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
 .menu-row-main { flex: 1; cursor: pointer; }
 .menu-row-price { font-weight: 700; cursor: pointer; }
-.star { font-size: 22px; color: var(--hint); width: 30px; }
+.star { color: var(--hint); width: 30px; padding: 0; }
 .star.on { color: #f5b301; }
 .photo-row { display: flex; align-items: center; gap: 10px; }
 .photo-row img, .photo-empty { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; background: var(--bg2); display: flex; align-items: center; justify-content: center; font-size: 24px; }
@@ -347,3 +351,24 @@ textarea.input { resize: none; }
 .receipt-sum.card, .pay-tag.card { background: none; padding: 0; margin-top: 0; border-radius: 0; }
 .stat small.paid-green { color: var(--cash-t); }
 .stat small.debt-red { color: var(--danger-t); }
+
+/* ------------------------------------------------ ikonlar */
+.ic { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.24em; flex-shrink: 0; }
+.pay { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.pay-debt { gap: 2px; }
+.tile-plus {
+  position: absolute; right: 6px; bottom: 6px; width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 15px;
+  background: var(--bg2); color: var(--accent);
+}
+.tile.in-cart .tile-plus { background: var(--accent); color: var(--accent-text); }
+.tile-name { padding-right: 4px; }
+.badge { animation: bump .22s ease-out; }
+@keyframes bump { 40% { transform: scale(1.35); } }
+.toast.ok { background: var(--cash); }
+.cancel-who { display: block; margin-top: 3px; font-size: 13px; }
+.receipt-row.canceled { opacity: 1; }
+.receipt-row.canceled .receipt-items, .receipt-row.canceled .receipt-sum, .receipt-row.canceled .receipt-time { color: var(--hint); }
+.receipt-row.canceled .cancel-who, .receipt-row.canceled .receipt-sum small { color: var(--danger-t); }
+@media (prefers-reduced-motion: reduce) { .badge { animation: none; } }
+.section-head .btn { white-space: nowrap; }

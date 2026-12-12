@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useBack } from '../lib/back';
+import { Icon } from './Icon';
 
 const QUICK = ['Xato kiritildi', 'Ikki marta urildi', 'Mijoz qaytardi', "To'lov turi xato"];
 
@@ -41,7 +42,7 @@ export function ReasonSheet({
         <input className="input" placeholder="Sabab..." maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
         <div className="row-btns">
           <button className="btn" onClick={onClose}>Orqaga</button>
-          <button className="btn btn-danger-fill" disabled={!ok || busy} onClick={submit}>↩ Bekor qilish</button>
+          <button className="btn btn-danger-fill" disabled={!ok || busy} onClick={submit}><Icon n="undo" /> Bekor qilish</button>
         </div>
       </div>
     </div>

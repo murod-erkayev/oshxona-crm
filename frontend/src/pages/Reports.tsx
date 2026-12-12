@@ -4,6 +4,7 @@ import { fmt, fmtQty, localDate, parseSum } from '../lib/money';
 import { flush, useStore } from '../lib/store';
 import { BarChart, dayBars, hourBars, PayShare } from '../components/Charts';
 import { alertDialog, confirmDialog, haptic } from '../lib/tg';
+import { Icon } from '../components/Icon';
 
 type Range = 'today' | 'yesterday' | 'week' | 'month' | 'custom';
 
@@ -84,7 +85,7 @@ export function Reports() {
         </div>
       )}
 
-      {pending > 0 && <p className="warn">⏳ {pending} ta chek hali serverga yuborilmagan (internetni tekshiring)</p>}
+      {pending > 0 && <p className="warn"><Icon n="clock" /> {pending} ta chek hali serverga yuborilmagan (internetni tekshiring)</p>}
       {err && <p className="warn">{err}</p>}
 
       {s && (
@@ -95,29 +96,34 @@ export function Reports() {
               {fmt(s.total)}
               {s.prev.changePct !== null && (
                 <small className={s.prev.changePct >= 0 ? 'paid-green' : 'debt-red'}>
-                  {s.prev.changePct >= 0 ? '📈 +' : '📉 '}{s.prev.changePct}% — {s.prev.label}ga nisbatan ({fmt(s.prev.total)})
+                  <Icon n={s.prev.changePct >= 0 ? 'up' : 'down'} /> {s.prev.changePct > 0 ? '+' : ''}{s.prev.changePct}% — {s.prev.label}ga nisbatan ({fmt(s.prev.total)})
                 </small>
               )}
             </div>
-            <div className="stat"><small>💵 Naqd</small>{fmt(s.cash)}</div>
-            <div className="stat"><small>💳 Karta</small>{fmt(s.card)}</div>
-            {s.debt > 0 && <div className="stat"><small>📒 Nasiya</small>{fmt(s.debt)}</div>}
+            <div className="stat"><small><Icon n="cash" /> Naqd</small>{fmt(s.cash)}</div>
+            <div className="stat"><small><Icon n="card" /> Karta</small>{fmt(s.card)}</div>
+            {s.debt > 0 && <div className="stat"><small><Icon n="book" /> Nasiya</small>{fmt(s.debt)}</div>}
             {s.debtPaid.cash + s.debtPaid.card > 0 && (
-              <div className="stat"><small>📥 Qarz qaytdi</small>{fmt(s.debtPaid.cash + s.debtPaid.card)}</div>
+              <div className="stat"><small><Icon n="inbox" /> Qarz qaytdi</small>{fmt(s.debtPaid.cash + s.debtPaid.card)}</div>
             )}
-            <div className="stat"><small>💸 Xarajat</small>{fmt(s.expenses)}</div>
-            <div className={`stat ${s.profit >= 0 ? 'profit-pos' : 'profit-neg'}`}><small>{s.profit >= 0 ? '🟢' : '🔴'} Foyda</small>{fmt(s.profit)}</div>
-            <div className="stat"><small>🧾 Cheklar</small>{s.ordersCount}</div>
-            <div className="stat"><small>O'rtacha chek</small>{fmt(s.avgCheck)}</div>
+            <div className="stat"><small><Icon n="wallet" /> Xarajat</small>{fmt(s.expenses)}</div>
+            <div className={`stat ${s.profit >= 0 ? 'profit-pos' : 'profit-neg'}`}><small><Icon n="chart" /> Foyda</small>{fmt(s.profit)}</div>
+            <div className="stat"><small><Icon n="receipt" /> Cheklar</small>{s.ordersCount}</div>
+            <div className="stat"><small><Icon n="calc" /> O'rtacha chek</small>{fmt(s.avgCheck)}</div>
           </div>
 
           {s.canceledCount > 0 && (
-            <p className="warn">↩ Bekor qilingan: <b>{s.canceledCount} ta — {fmt(s.canceledSum)} so'm</b>. Sabablari — «Cheklar» bo'limida.</p>
+            <p className="warn">
+              <Icon n="undo" /> Bekor qilingan: <b>{s.canceledCount} ta — {fmt(s.canceledSum)} so'm</b>
+              {s.canceledBy?.map((c) => (
+                <span className="cancel-who" key={c.name}><Icon n="user" /> {c.name}: {c.count} ta — {fmt(c.sum)}</span>
+              ))}
+            </p>
           )}
 
           <div className="row-btns">
-            <button className="btn" onClick={() => send('text')}>📝 Botga matn</button>
-            <button className="btn btn-primary" onClick={() => send('excel')}>📊 Excel botga</button>
+            <button className="btn" onClick={() => send('text')}><Icon n="note" /> Botga matn</button>
+            <button className="btn btn-primary" onClick={() => send('excel')}><Icon n="table" /> Excel botga</button>
           </div>
 
           {s.from !== s.to && s.total > 0 && (
@@ -159,7 +165,7 @@ export function Reports() {
 
           {range === 'today' && s.stock.length > 0 && (
             <div className="card">
-              <h3>📦 Porsiya qoldig'i</h3>
+              <h3><Icon n="box" /> Porsiya qoldig'i</h3>
               <table className="tbl">
                 <tbody>
                   {s.stock.map((x) => (
@@ -174,8 +180,8 @@ export function Reports() {
           )}
 
           {range === 'today' && <ShiftBox onClosed={load} />}
-          <button className="btn wide" onClick={downloadBackup}>💾 Backup yuklab olish</button>
-          <p className="muted center-note">🧾 Har bir chekni ko'rish — pastdagi «Cheklar» bo'limida</p>
+          <button className="btn wide" onClick={downloadBackup}><Icon n="inbox" /> Backup yuklab olish</button>
+          <p className="muted center-note">Har bir chekni ko'rish — pastdagi «Cheklar» bo'limida</p>
 
         </>
       )}
@@ -218,17 +224,17 @@ function ShiftBox({ onClosed, startOpen = false }: { onClosed: () => void; start
     onClosed();
   };
 
-  if (!open) return <button className="btn wide" onClick={() => setOpen(true)}>🔒 Smenani yopish</button>;
+  if (!open) return <button className="btn wide" onClick={() => setOpen(true)}><Icon n="lock" /> Smenani yopish</button>;
 
   return (
     <div className="card">
-      <h3>🔒 Smenani yopish</h3>
+      <h3><Icon n="lock" /> Smenani yopish</h3>
       {cur && (
         <p className="muted">
           Tizim bo'yicha kassada naqd: <b>{fmt(cur.expectedCash)}</b><br />
           Karta: {fmt(cur.cardTotal)} · Cheklar: {cur.ordersCount}
           {cur.debtCash > 0 && <><br />Naqdda qaytarilgan qarz: {fmt(cur.debtCash)} (hisobga kirgan)</>}
-          {cur.debtSales > 0 && <><br />📒 Nasiyaga: {fmt(cur.debtSales)} (kassaga tushmagan)</>}
+          {cur.debtSales > 0 && <><br />Nasiyaga: {fmt(cur.debtSales)} (kassaga tushmagan)</>}
         </p>
       )}
       <label className="lbl">Kassadagi naqd pulni sanab yozing</label>
@@ -286,11 +292,11 @@ function ExpensesCard({ from, to, onChanged }: { from: string; to: string; onCha
 
   return (
     <div className="card">
-      <h3>💸 Xarajatlar {list ? `— ${fmt(list.total)}` : ''}</h3>
+      <h3><Icon n="wallet" /> Xarajatlar {list ? `— ${fmt(list.total)}` : ''}</h3>
       {today && (
         <div className="search-row">
           <input className="input" placeholder="Go'sht 1.2 mln, guruch 300 ming, gaz 50000" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && text.trim() && add()} />
-          <button className="btn btn-primary" disabled={busy || !text.trim()} onClick={add}>➕</button>
+          <button className="btn btn-primary" disabled={busy || !text.trim()} onClick={add} aria-label="Qo'shish"><Icon n="plus" /></button>
         </div>
       )}
       {list && !list.items.length && <p className="muted">Xarajat yozilmagan{today ? '. Botga ham yozish mumkin: «Xarajat: go\'sht 1.2 mln»' : ''}</p>}
@@ -301,7 +307,7 @@ function ExpensesCard({ from, to, onChanged }: { from: string; to: string; onCha
                 <tr key={e.id}>
                   <td>{e.name}<br /><small className="muted">{new Date(e.spentAt).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' })}</small></td>
                   <td className="num">{fmt(e.amount)}</td>
-                  <td className="num"><button className="link small" onClick={() => remove(e)}>✕</button></td>
+                  <td className="num"><button className="link small" onClick={() => remove(e)} aria-label="O'chirish"><Icon n="x" /></button></td>
                 </tr>
               ))
             : [...grouped.values()].sort((a, b) => b.amount - a.amount).map((g) => (

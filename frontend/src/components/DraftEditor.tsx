@@ -4,6 +4,7 @@ import { fmt, parseSum } from '../lib/money';
 import { loadMenu, useStore } from '../lib/store';
 import { alertDialog, haptic } from '../lib/tg';
 import { useBack } from '../lib/back';
+import { Icon } from './Icon';
 
 /**
  * AI topgan ro'yxatni tasdiqlash. Hech narsa avtomatik saqlanmaydi —
@@ -60,18 +61,18 @@ export function DraftEditor({ draftId, initial, onClose }: { draftId: number; in
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet sheet-tall" onClick={(e) => e.stopPropagation()}>
-        <h3>📝 Tekshiring va saqlang</h3>
+        <h3><Icon n="note" /> Tekshiring va saqlang</h3>
         {!draft && <p className="muted">Yuklanmoqda...</p>}
         {draft?.status && draft.status !== 'pending' && (
           <p className="warn">Bu ro'yxat allaqachon {draft.status === 'applied' ? 'saqlangan' : 'bekor qilingan'}.</p>
         )}
-        {draft && <p className="muted source">🗣 {draft.sourceText}</p>}
+        {draft && <p className="muted source"><Icon n="mic" /> {draft.sourceText}</p>}
 
         {items.map((it, i) => (
           <div className="draft-row" key={i}>
             <div className="draft-top">
               <input className="input" value={it.name} onChange={(e) => patch(i, { name: e.target.value })} />
-              <button className="icon-btn" onClick={() => setItems((l) => l.filter((_, k) => k !== i))}>✕</button>
+              <button className="icon-btn" onClick={() => setItems((l) => l.filter((_, k) => k !== i))} aria-label="O'chirish"><Icon n="x" /></button>
             </div>
             <div className="draft-bottom">
               <input
@@ -90,7 +91,7 @@ export function DraftEditor({ draftId, initial, onClose }: { draftId: number; in
               <span className={it.matchId ? 'tag' : 'tag tag-new'}>{it.matchId ? 'narx yangilanadi' : 'yangi ovqat'}</span>
               <label className="check small">
                 <input type="checkbox" checked={it.isToday !== false} onChange={(e) => patch(i, { isToday: e.target.checked })} />
-                ⭐ bugun
+                <Icon n="star" /> bugun
               </label>
             </div>
           </div>
@@ -105,7 +106,7 @@ export function DraftEditor({ draftId, initial, onClose }: { draftId: number; in
 
         <label className="check">
           <input type="checkbox" checked={replaceToday} onChange={(e) => setReplaceToday(e.target.checked)} />
-          <span>Bugungi menyuni shular bilan <b>almashtirish</b> (eskilari ⭐ dan olinadi)</span>
+          <span>Bugungi menyuni shular bilan <b>almashtirish</b> (eskilari bugungidan olinadi)</span>
         </label>
 
         <div className="row-btns">
@@ -115,7 +116,7 @@ export function DraftEditor({ draftId, initial, onClose }: { draftId: number; in
             disabled={busy || !items.length || items.some((i) => !i.name.trim() || i.price <= 0) || draft?.status !== 'pending'}
             onClick={save}
           >
-            ✅ Saqlash ({items.length})
+            <Icon n="check" /> Saqlash ({items.length})
           </button>
         </div>
       </div>

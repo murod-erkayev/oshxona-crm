@@ -149,6 +149,12 @@ export function enqueueOrder(order: OrderPayload) {
   void flush();
 }
 
+/** Shu telefonda urilgan bugungi chek bekor qilindi */
+export function uncountToday(total: number) {
+  const t = state.today;
+  set({ today: { ...t, total: Math.max(0, t.total - total), count: Math.max(0, t.count - 1) } });
+}
+
 let flushing = false;
 export async function flush() {
   if (flushing) return;

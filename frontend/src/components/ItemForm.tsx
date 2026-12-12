@@ -4,6 +4,7 @@ import { fmt, parseSum } from '../lib/money';
 import { removeItem, upsertItem, useStore } from '../lib/store';
 import { alertDialog, confirmDialog, haptic } from '../lib/tg';
 import { useBack } from '../lib/back';
+import { Icon } from './Icon';
 
 /** Ovqat qo'shish / tahrirlash. Majburiy: nomi, narxi, kategoriya. Qolgani ixtiyoriy. */
 export function ItemForm({ item, defaultCategoryId, onClose }: { item?: MenuItem; defaultCategoryId?: number; onClose: () => void }) {
@@ -93,7 +94,7 @@ export function ItemForm({ item, defaultCategoryId, onClose }: { item?: MenuItem
 
         <label className="check">
           <input type="checkbox" checked={isToday} onChange={(e) => setIsToday(e.target.checked)} />
-          ⭐ Bugungi menyuda
+          <Icon n="star" /> Bugungi menyuda
         </label>
 
         {!more ? (
@@ -102,7 +103,7 @@ export function ItemForm({ item, defaultCategoryId, onClose }: { item?: MenuItem
           <>
             <label className="lbl">Rasm (ixtiyoriy)</label>
             <div className="photo-row">
-              {photoUrl ? <img src={photoUrl} alt="" /> : <div className="photo-empty">📷</div>}
+              {photoUrl ? <img src={photoUrl} alt="" /> : <div className="photo-empty"><Icon n="camera" size={26} /></div>}
               <label className="btn">
                 {photoUrl ? 'Almashtirish' : 'Rasm tanlash'}
                 <input type="file" accept="image/*" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />

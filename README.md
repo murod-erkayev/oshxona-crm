@@ -111,7 +111,7 @@ Shunda initData tekshirilmaydi va `http://localhost:5173` ni oddiy brauzerda och
    |---|---|
    | Super admin | hammasi + ishchilarni qo'shish/o'chirish |
    | Admin | kassa, cheklar, nasiya, menyu, hisobot, xarajat, backup |
-   | Kassir | kassa, cheklar, nasiya, smenani yopish. Narx o'zgartirmaydi, chekni bekor qilmaydi |
+   | Kassir | kassa, cheklar, nasiya, smenani yopish. Chekni sabab bilan bekor qiladi (adminga darhol xabar boradi). Narx o'zgartirmaydi |
    | Oshpaz | menyu, porsiyalar, golos bilan menyu qo'shish |
 3. WebApp **HTTPS** talab qiladi. Lokal sinash uchun:
 
@@ -149,7 +149,7 @@ AI natijasi **hech qachon avtomatik saqlanmaydi** — avval ro'yxat ko'rsatiladi
 
 - **Offline-first.** Chek avval telefon xotirasiga (localStorage) yoziladi va darhol fonda serverga ketadi. Internet uzilsa — navbatda turadi, qaytganda yuboriladi. Tepada holat: `● saqlandi / ● 3 kutmoqda / ● offline`.
 - **Dublikat yo'q.** Chek UUID'si telefonda yaratiladi; server bir xil ID'ni ikkinchi marta yozmaydi.
-- **To'lovdan oldin tasdiqlash.** Naqd/Karta/Nasiya bosilganda summa va ovqatlar katta oynada chiqadi: "Ha" — chek darhol saqlanadi, kutish yo'q. Keyin faqat admin bekor qila oladi (sabab bilan).
+- **To'lovdan oldin tasdiqlash.** Naqd/Karta/Nasiya bosilganda summa va ovqatlar katta oynada chiqadi: "Ha" — chek darhol saqlanadi, kutish yo'q. Keyin kassir yoki admin bekor qila oladi (sabab bilan).
 - **Narx nusxasi.** Har chekda sotilgan paytdagi nom va narx saqlanadi — narx o'zgarsa eski hisobotlar buzilmaydi.
 - **O'chirish = arxiv.** Ovqat bazadan o'chmaydi, "O'chirilgan ovqatlar" dan qaytarsa bo'ladi.
 - **Yarim porsiya:** `qty=1.5` → `narx + yarim_narx`. Yarim narx bo'sh bo'lsa `narx/2`. Formula backend va frontend'da bir xil (`common/money.ts`, `lib/money.ts`).

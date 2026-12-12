@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ServerOrder } from '../lib/api';
 import { fmt, fmtQty, localDate } from '../lib/money';
-import { flush, isAdmin, useStore } from '../lib/store';
-import { alertDialog, haptic } from '../lib/tg';
+import { flush, uncountToday, useStore } from '../lib/store';
+import { alertDialog, haptic, tg } from '../lib/tg';
+import { Icon, PayLabel } from '../components/Icon';
 import { ReasonSheet } from '../components/ReasonSheet';
 import { useBack } from '../lib/back';
 
-type Filter = 'all' | 'cash' | 'card' | 'debt';
-
-const PAY: Record<string, string> = { cash: '💵 naqd', card: '💳 karta', debt: '📒 nasiya' };
+type Filter = 'all' | 'cash' | 'card' | 'debt' | 'canceled';
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' });
 const shiftDate = (d: string, days: number) => localDate(new Date(new Date(`${d}T12:00:00`).getTime() + days * 86400000));
@@ -58,12 +57,15 @@ export function Cheklar() {
   const cash = active.filter((o) => o.paymentType === 'cash').reduce((s, o) => s + o.total, 0);
   const card = active.filter((o) => o.paymentType === 'card').reduce((s, o) => s + o.total, 0);
   const debt = active.filter((o) => o.paymentType === 'debt').reduce((s, o) => s + o.total, 0);
-  const shown = numbered.filter((o) => filter === 'all' || o.paymentType === filter);
+  const canceledCount = numbered.length - active.length;
+  const shown = numbered.filter((o) => filter === 'all' || (filter === 'canceled' ? o.canceled : o.paymentType === filter));
 
   const cancel = async (o: ServerOrder, reason: string) => {
     try {
       await api.cancelOrder(o.id, reason);
       haptic.success();
+      // Tepadagi "Bugun" — shu telefonda urilgan cheklar
+      if (isToday && o.createdBy === tg?.initDataUnsafe.user?.id) uncountToday(o.total);
       setCanceling(null);
       setOpen(null);
       load();
@@ -75,32 +77,34 @@ export function Cheklar() {
   return (
     <div className="page">
       <div className="day-nav">
-        <button className="icon-btn" onClick={() => setDate(shiftDate(date, -1))}>◀</button>
+        <button className="icon-btn" onClick={() => setDate(shiftDate(date, -1))} aria-label="Oldingi kun"><Icon n="left" /></button>
         <label className="day-label">
           {dayLabel(date)}
           <input type="date" value={date} max={localDate()} onChange={(e) => e.target.value && setDate(e.target.value)} />
         </label>
-        <button className="icon-btn" disabled={isToday} onClick={() => setDate(shiftDate(date, 1))}>▶</button>
+        <button className="icon-btn" disabled={isToday} onClick={() => setDate(shiftDate(date, 1))} aria-label="Keyingi kun"><Icon n="right" /></button>
       </div>
 
-      {pending > 0 && <p className="warn">⏳ {pending} ta chek hali serverga yuborilmagan</p>}
+      {pending > 0 && <p className="warn"><Icon n="clock" /> {pending} ta chek hali serverga yuborilmagan</p>}
       {err && <p className="warn">{err}</p>}
 
       <div className="mini-stats">
-        <div><small>🧾 Cheklar</small><b>{active.length}</b></div>
-        <div><small>💵 Naqd</small><b>{fmt(cash)}</b></div>
-        <div><small>💳 Karta</small><b>{fmt(card)}</b></div>
-        {debt > 0 && <div><small>📒 Nasiya</small><b>{fmt(debt)}</b></div>}
+        <div><small><Icon n="receipt" /> Cheklar</small><b>{active.length}</b></div>
+        <div><small><Icon n="cash" /> Naqd</small><b>{fmt(cash)}</b></div>
+        <div><small><Icon n="card" /> Karta</small><b>{fmt(card)}</b></div>
+        {debt > 0 && <div><small><Icon n="book" /> Nasiya</small><b>{fmt(debt)}</b></div>}
       </div>
 
       <div className="chips">
-        {([['all', 'Hammasi'], ['cash', '💵 Naqd'], ['card', '💳 Karta'], ['debt', '📒 Nasiya']] as [Filter, string][]).map(([k, l]) => (
-          <button key={k} className={`chip ${filter === k ? 'active' : ''}`} onClick={() => setFilter(k)}>{l}</button>
+        {(['all', 'cash', 'card', 'debt', 'canceled'] as Filter[]).map((k) => (
+          <button key={k} className={`chip ${filter === k ? 'active' : ''}`} onClick={() => setFilter(k)}>
+            {k === 'all' ? 'Hammasi' : k === 'canceled' ? <><Icon n="undo" /> Bekor{canceledCount ? ` (${canceledCount})` : ''}</> : <PayLabel type={k} />}
+          </button>
         ))}
       </div>
 
       {!orders && !err && <p className="muted">Yuklanmoqda...</p>}
-      {orders && !shown.length && <p className="empty">Bu kunda chek yo'q</p>}
+      {orders && !shown.length && <p className="empty">{filter === 'canceled' ? "Bekor qilingan chek yo'q" : "Bu kunda chek yo'q"}</p>}
 
       <div className="receipts">
         {shown.map((o) => (
@@ -110,12 +114,13 @@ export function Cheklar() {
               <small>#{o.no}</small>
             </div>
             <div className="receipt-items">
-              {o.customer && <b className="debt-name">📒 {o.customer.name}: </b>}
+              {o.customer && <b className="debt-name">{o.customer.name}: </b>}
               {o.items.map((i) => `${i.name}${Number(i.qty) !== 1 ? ` ×${fmtQty(Number(i.qty))}` : ''}`).join(', ')}
+              {o.canceled && <small className="cancel-who"><Icon n="user" /> {o.canceledByName ?? "noma'lum"}{o.cancelReason ? ` · ${o.cancelReason}` : ''}</small>}
             </div>
             <div className={`receipt-sum ${o.paymentType}`}>
               <b>{fmt(o.total)}</b>
-              <small>{o.canceled ? 'bekor' : PAY[o.paymentType]}</small>
+              <small>{o.canceled ? 'bekor' : <PayLabel type={o.paymentType} />}</small>
             </div>
           </button>
         ))}
@@ -143,7 +148,6 @@ export function Cheklar() {
 function ReceiptSheet({ order: o, no, onCancel, onClose }: { order: ServerOrder; no: number; onCancel: () => void; onClose: () => void }) {
   useBack(onClose);
   const d = new Date(o.createdAt);
-  const admin = isAdmin(useStore((s) => s.role));
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
@@ -152,13 +156,15 @@ function ReceiptSheet({ order: o, no, onCancel, onClose }: { order: ServerOrder;
           {o.canceled && <span className="tag tag-danger">bekor qilingan</span>}
         </div>
         <div className="receipt-meta">
-          <span>📅 {d.toLocaleDateString('uz-UZ')}</span>
-          <span>🕐 {d.toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
-          <span className={`pay-tag ${o.paymentType}`}>{PAY[o.paymentType]}{o.customer ? ` · ${o.customer.name}` : ''}</span>
+          <span><Icon n="calendar" /> {d.toLocaleDateString('uz-UZ')}</span>
+          <span><Icon n="clock" /> {d.toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+          <span className={`pay-tag ${o.paymentType}`}><PayLabel type={o.paymentType} />{o.customer ? ` · ${o.customer.name}` : ''}</span>
+          {o.createdByName && <span><Icon n="user" /> {o.createdByName}</span>}
         </div>
         {o.canceled && (
           <p className="warn">
-            ↩ Bekor qilingan{o.canceledAt ? ` ${time(o.canceledAt)} da` : ''}
+            <Icon n="undo" /> Bekor qilingan{o.canceledAt ? ` ${time(o.canceledAt)} da` : ''}
+            <br />Kim: <b>{o.canceledByName ?? "noma'lum"}</b>
             {o.cancelReason ? <><br />Sabab: <b>{o.cancelReason}</b></> : null}
           </p>
         )}
@@ -181,11 +187,11 @@ function ReceiptSheet({ order: o, no, onCancel, onClose }: { order: ServerOrder;
             </tr>
           </tbody>
         </table>
-        {o.note && <p className="muted">📝 {o.note}</p>}
+        {o.note && <p className="muted"><Icon n="note" /> {o.note}</p>}
 
         <div className="row-btns">
           <button className="btn" onClick={onClose}>Yopish</button>
-          {admin && !o.canceled && <button className="btn btn-danger" onClick={onCancel}>↩ Bekor qilish</button>}
+          {!o.canceled && <button className="btn btn-danger" onClick={onCancel}><Icon n="undo" /> Bekor qilish</button>}
         </div>
       </div>
     </div>

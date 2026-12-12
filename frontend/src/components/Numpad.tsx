@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { fmt } from '../lib/money';
 import { haptic } from '../lib/tg';
 import { useBack } from '../lib/back';
+import { Icon } from './Icon';
 
 /**
  * Kalkulyator: menyuda yo'q narsa yoki aralash ovqat uchun.
@@ -47,7 +48,7 @@ export function Numpad({ onDone, onClose }: { onDone: (sum: number, name: string
         <div className="numpad-grid">
           {keys.map((k) => (
             <button key={k} className="key" onClick={() => press(k)}>
-              {k}
+              {k === '⌫' ? <Icon n="erase" size={26} /> : k}
             </button>
           ))}
           <button className="key key-muted" onClick={() => press('C')}>C</button>

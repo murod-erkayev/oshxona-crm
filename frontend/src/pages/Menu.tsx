@@ -7,6 +7,7 @@ import { ItemForm } from '../components/ItemForm';
 import { VoiceButton } from '../components/VoiceButton';
 import { DraftEditor } from '../components/DraftEditor';
 import { useBack } from '../lib/back';
+import { Icon } from '../components/Icon';
 
 export function Menu() {
   const categories = useStore((s) => s.categories);
@@ -41,14 +42,14 @@ export function Menu() {
       <div className="section-head">
         <h2>Menyu</h2>
         <div className="row-btns compact">
-          <button className="btn" onClick={() => setCats(true)}>🗂 Turlar</button>
-          <button className="btn btn-primary" onClick={() => setEdit({})}>+ Ovqat</button>
+          <button className="btn" onClick={() => setCats(true)}><Icon n="layers" /> Turlar</button>
+          <button className="btn btn-primary" onClick={() => setEdit({})}><Icon n="plus" /> Ovqat</button>
         </div>
       </div>
 
       {items.some((i) => i.isToday) && (
         <div className="today-strip">
-          <span>⭐ Bugun: {items.filter((i) => i.isToday).map((i) => i.name).join(', ')}</span>
+          <span><Icon n="star" fill /> Bugun: {items.filter((i) => i.isToday).map((i) => i.name).join(', ')}</span>
           <button className="link" onClick={clearToday}>tozalash</button>
         </div>
       )}
@@ -64,7 +65,7 @@ export function Menu() {
             {list.map((m) => (
               <div key={m.id} className="menu-row">
                 <button className={`star ${m.isToday ? 'on' : ''}`} onClick={() => toggleToday(m)}>
-                  {m.isToday ? '★' : '☆'}
+                  <Icon n="star" size={24} fill={m.isToday} />
                 </button>
                 {m.photoUrl ? <img src={m.photoUrl} alt="" /> : null}
                 <div className="menu-row-main" onClick={() => setEdit({ item: m })}>
@@ -81,7 +82,7 @@ export function Menu() {
         );
       })}
 
-      <button className="link center" onClick={showArchived}>🗄 O'chirilgan ovqatlar</button>
+      <button className="link center" onClick={showArchived}><Icon n="trash" /> O'chirilgan ovqatlar</button>
       {archived && (
         <div className="cat-block">
           {!archived.length && <p className="muted">Bo'sh</p>}
@@ -129,7 +130,7 @@ function AiBox({ onDraft }: { onDraft: (d: Draft) => void }) {
 
   return (
     <div className="ai-box">
-      <div className="ai-title">✨ Golos bilan qo'shish</div>
+      <div className="ai-title">Golos bilan qo'shish</div>
       <VoiceButton onDraft={onDraft} />
       <textarea
         className="input"
@@ -194,15 +195,15 @@ function CategoryManager({ onClose }: { onClose: () => void }) {
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <h3>🗂 Ovqat turlari</h3>
+        <h3><Icon n="layers" /> Ovqat turlari</h3>
         {categories.map((c, i) => (
           <div key={c.id} className="cat-edit">
             <span className="cat-icon">{c.icon || '•'}</span>
             <input className="input" defaultValue={c.name} onBlur={(e) => rename(c, e.target.value)} />
             <small className="muted">{items.filter((x) => x.categoryId === c.id).length}</small>
-            <button className="icon-btn" onClick={() => move(i, -1)}>↑</button>
-            <button className="icon-btn" onClick={() => move(i, 1)}>↓</button>
-            <button className="icon-btn" onClick={() => del(c)}>🗑</button>
+            <button className="icon-btn" onClick={() => move(i, -1)}><Icon n="up" /></button>
+            <button className="icon-btn" onClick={() => move(i, 1)}><Icon n="down" /></button>
+            <button className="icon-btn" onClick={() => del(c)} aria-label="O'chirish"><Icon n="trash" /></button>
           </div>
         ))}
         <div className="cat-edit">

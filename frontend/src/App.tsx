@@ -11,16 +11,17 @@ import { Nasiya } from './pages/Nasiya';
 import { Reports, ShiftPage } from './pages/Reports';
 import { DraftEditor } from './components/DraftEditor';
 import { useBack } from './lib/back';
+import { Icon, IconName } from './components/Icon';
 
 type Tab = 'kassa' | 'cheklar' | 'nasiya' | 'menu' | 'reports' | 'smena';
 
-const TABS: { id: Tab; icon: string; label: string; show: (r: Role | null) => boolean }[] = [
-  { id: 'kassa', icon: '🧾', label: 'Kassa', show: (r) => r !== 'oshpaz' },
-  { id: 'cheklar', icon: '📋', label: 'Cheklar', show: (r) => r !== 'oshpaz' },
-  { id: 'nasiya', icon: '📒', label: 'Nasiya', show: (r) => r !== 'oshpaz' },
-  { id: 'smena', icon: '🔒', label: 'Smena', show: (r) => r === 'kassir' },
-  { id: 'menu', icon: '🍽', label: 'Menyu', show: (r) => r !== 'kassir' },
-  { id: 'reports', icon: '📊', label: 'Hisobot', show: isAdmin },
+const TABS: { id: Tab; icon: IconName; label: string; show: (r: Role | null) => boolean }[] = [
+  { id: 'kassa', icon: 'kassa', label: 'Kassa', show: (r) => r !== 'oshpaz' },
+  { id: 'cheklar', icon: 'receipt', label: 'Cheklar', show: (r) => r !== 'oshpaz' },
+  { id: 'nasiya', icon: 'book', label: 'Nasiya', show: (r) => r !== 'oshpaz' },
+  { id: 'smena', icon: 'lock', label: 'Smena', show: (r) => r === 'kassir' },
+  { id: 'menu', icon: 'menu', label: 'Menyu', show: (r) => r !== 'kassir' },
+  { id: 'reports', icon: 'chart', label: 'Hisobot', show: isAdmin },
 ];
 
 export function App() {
@@ -52,7 +53,7 @@ export function App() {
   if (authErr) {
     return (
       <div className="center-screen">
-        <div className="big-emoji">🔒</div>
+        <div className="big-emoji"><Icon n="lock" size={56} /></div>
         <p>{authErr.message}</p>
         <p className="muted">
           {authErr.status === 403 ? "Shu ID raqamni oshxona rahbariga yuboring, sizni qo'shib qo'yadi." : 'Ilovani Telegram bot orqali oching.'}
@@ -66,12 +67,12 @@ export function App() {
   return (
     <div className="app">
       <header className="topbar">
-        {role === 'oshpaz' ? <span>👨‍🍳 Oshxona menyusi</span> : <span className="today-sum">Bugun: <b>{fmt(today.total)}</b> · {today.count} chek</span>}
+        {role === 'oshpaz' ? <b>Oshxona menyusi</b> : <span className="today-sum">Bugun: <b>{fmt(today.total)}</b> · {today.count} chek</span>}
         <span className={`sync ${!online ? 'off' : pending ? 'wait' : 'ok'}`}>
           {!online ? '● offline' : pending ? `● ${pending} kutmoqda` : '● saqlandi'}
         </span>
         <button className="theme-btn" onClick={toggleTheme} aria-label={scheme === 'dark' ? "Yorug' rejim" : 'Tungi rejim'}>
-          {scheme === 'dark' ? '☀️' : '🌙'}
+          <Icon n={scheme === 'dark' ? 'sun' : 'moon'} size={20} />
         </button>
       </header>
 
@@ -86,7 +87,7 @@ export function App() {
 
       <nav className="bottom-nav">
         {tabs.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>{t.icon}<span>{t.label}</span></button>
+          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}><Icon n={t.icon} size={24} /><span>{t.label}</span></button>
         ))}
       </nav>
 
