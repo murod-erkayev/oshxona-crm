@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, Customer, MenuItem, PaymentType } from '../lib/api';
 import { fmt, fmtQty, lineTotal, uuid } from '../lib/money';
-import { enqueueOrder, setCategories, undoOrder, upsertItem, UNDO_MS, useStore } from '../lib/store';
+import { enqueueOrder, isAdmin, setCategories, upsertItem, useStore } from '../lib/store';
 import { alertDialog, haptic, tg } from '../lib/tg';
 import { Numpad } from '../components/Numpad';
 import { CustomerPicker } from '../components/CustomerPicker';
+import { useBack } from '../lib/back';
 
 interface CartLine {
   key: string;
@@ -15,27 +16,31 @@ interface CartLine {
   qty: number;
 }
 
-interface Undo {
-  id: string;
-  total: number;
+/** To'lov tugmasi bosilgan, kassir hali "Ha" demagan */
+interface Confirm {
   pay: PaymentType;
-  customer?: string;
+  customer?: Customer;
 }
 
 const PAY_NAME: Record<PaymentType, string> = { cash: 'Naqd', card: 'Karta', debt: 'Nasiya' };
+
+const PAY_ICON: Record<PaymentType, string> = { cash: '💵', card: '💳', debt: '📒' };
 
 const TODAY_TAB = -1;
 
 export function Kassa() {
   const categories = useStore((s) => s.categories);
   const items = useStore((s) => s.items);
+  const admin = isAdmin(useStore((s) => s.role));
   const [tab, setTab] = useState<number>(TODAY_TAB);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [numpad, setNumpad] = useState(false);
-  const [undo, setUndo] = useState<Undo | null>(null);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [saved, setSaved] = useState('');
   const [saveTpl, setSaveTpl] = useState(false);
   const [picker, setPicker] = useState(false);
-  const undoTimer = useRef<number>();
+  const savedTimer = useRef<number>();
+  useBack(() => setConfirm(null), !!confirm);
 
   const todayItems = useMemo(() => items.filter((i) => i.isToday), [items]);
   // Bugungi menyu bo'sh bo'lsa — birinchi kategoriyani ochamiz
@@ -77,35 +82,30 @@ export function Kassa() {
     setNumpad(false);
   };
 
-  const pay = (paymentType: PaymentType, customer?: Customer) => {
+  const pay = (pay: PaymentType, customer?: Customer) => {
     if (!cart.length) return;
-    if (paymentType === 'debt' && !customer) return setPicker(true);
+    if (pay === 'debt' && !customer) return setPicker(true);
     setPicker(false);
-    const id = uuid();
+    haptic.medium();
+    setConfirm({ pay, customer });
+  };
+
+  const commit = () => {
+    if (!confirm || !cart.length) return;
+    const { pay, customer } = confirm;
     enqueueOrder({
-      id,
-      paymentType,
+      id: uuid(),
+      paymentType: pay,
       customerId: customer?.id ?? null,
       createdAt: new Date().toISOString(),
       items: cart.map(({ menuItemId, name, price, halfPrice, qty }) => ({ menuItemId, name, price, halfPrice, qty })),
     });
     haptic.success();
+    setConfirm(null);
     setCart([]);
-    setUndo({ id, total, pay: paymentType, customer: customer?.name });
-    window.clearTimeout(undoTimer.current);
-    undoTimer.current = window.setTimeout(() => setUndo(null), UNDO_MS);
-  };
-
-  const doUndo = async () => {
-    if (!undo) return;
-    const u = undo;
-    setUndo(null);
-    try {
-      await undoOrder(u.id, u.total);
-      haptic.medium();
-    } catch (e) {
-      alertDialog(`Bekor qilib bo'lmadi: ${(e as Error).message}`);
-    }
+    setSaved(`${fmt(total)} · ${PAY_NAME[pay]}${customer ? ` · ${customer.name}` : ''}`);
+    window.clearTimeout(savedTimer.current);
+    savedTimer.current = window.setTimeout(() => setSaved(''), 1500);
   };
 
   // Uzoq bosish = yarim porsiya qo'shish
@@ -172,7 +172,7 @@ export function Kassa() {
 
         <div className="cart-bar">
           <button className="icon-btn" onClick={() => setNumpad(true)} title="Kalkulyator">🧮</button>
-          {cart.length > 1 && (
+          {admin && cart.length > 1 && (
             <button className="icon-btn" onClick={() => setSaveTpl(true)} title="Shablon qilib saqlash">📌</button>
           )}
           {cart.length > 0 && (
@@ -190,11 +190,28 @@ export function Kassa() {
         </div>
       </div>
 
-      {undo && (
-        <div className="toast">
-          <span>✅ {fmt(undo.total)} — {PAY_NAME[undo.pay]}{undo.customer ? ` (${undo.customer})` : ''}</span>
-          <button onClick={doUndo}>↩ Bekor qilish</button>
-          <div className="toast-progress" style={{ animationDuration: `${UNDO_MS}ms` }} />
+      {saved && <div className="toast" role="status">✅ {saved}</div>}
+
+      {confirm && (
+        <div className="sheet-backdrop confirm-backdrop" onClick={() => setConfirm(null)}>
+          <div className="confirm" role="dialog" aria-modal="true" aria-label="To'lovni tasdiqlash" onClick={(e) => e.stopPropagation()}>
+            <span className={`confirm-pay ${confirm.pay}`}>{PAY_ICON[confirm.pay]} {PAY_NAME[confirm.pay]}</span>
+            <div className="confirm-sum">{fmt(total)} <small>so'm</small></div>
+            {confirm.customer && <div className="confirm-customer">{confirm.customer.name} qarziga yoziladi</div>}
+            <ul className="confirm-items">
+              {cart.map((l) => (
+                <li key={l.key}>
+                  <span>{l.name} × {fmtQty(l.qty)}</span>
+                  <b>{fmt(lineTotal(l.price, l.halfPrice, l.qty))}</b>
+                </li>
+              ))}
+            </ul>
+            <h3>Tasdiqlaysizmi?</h3>
+            <div className="confirm-btns">
+              <button className="confirm-no" onClick={() => setConfirm(null)}>Yo'q</button>
+              <button className={`confirm-yes ${confirm.pay}`} autoFocus onClick={commit}>Ha, saqlash</button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -218,6 +235,7 @@ export function Kassa() {
 
 /** Savatdagi aralash ovqatni bitta tugmaga aylantirish: "Osh + sho'rva — 62 000" */
 function SaveTemplate({ lines, total, onClose, onSaved }: { lines: CartLine[]; total: number; onClose: () => void; onSaved: (m: MenuItem) => void }) {
+  useBack(onClose);
   const categories = useStore((s) => s.categories);
   const [name, setName] = useState(lines.map((l) => l.name).join(' + ').slice(0, 80));
   const [busy, setBusy] = useState(false);

@@ -1,20 +1,38 @@
 import { useEffect, useState } from 'react';
-import { ApiError } from './lib/api';
+import { ApiError, Role } from './lib/api';
 import { fmt } from './lib/money';
-import { loadMenu, useStore } from './lib/store';
+import { isAdmin, loadMenu, loadRole, useStore } from './lib/store';
 import { startDraftId } from './lib/tg';
+import { useTheme } from './lib/theme';
 import { Cheklar } from './pages/Cheklar';
 import { Kassa } from './pages/Kassa';
 import { Menu } from './pages/Menu';
 import { Nasiya } from './pages/Nasiya';
-import { Reports } from './pages/Reports';
+import { Reports, ShiftPage } from './pages/Reports';
 import { DraftEditor } from './components/DraftEditor';
+import { useBack } from './lib/back';
 
-type Tab = 'kassa' | 'cheklar' | 'nasiya' | 'menu' | 'reports';
+type Tab = 'kassa' | 'cheklar' | 'nasiya' | 'menu' | 'reports' | 'smena';
+
+const TABS: { id: Tab; icon: string; label: string; show: (r: Role | null) => boolean }[] = [
+  { id: 'kassa', icon: '🧾', label: 'Kassa', show: (r) => r !== 'oshpaz' },
+  { id: 'cheklar', icon: '📋', label: 'Cheklar', show: (r) => r !== 'oshpaz' },
+  { id: 'nasiya', icon: '📒', label: 'Nasiya', show: (r) => r !== 'oshpaz' },
+  { id: 'smena', icon: '🔒', label: 'Smena', show: (r) => r === 'kassir' },
+  { id: 'menu', icon: '🍽', label: 'Menyu', show: (r) => r !== 'kassir' },
+  { id: 'reports', icon: '📊', label: 'Hisobot', show: isAdmin },
+];
 
 export function App() {
-  const [tab, setTab] = useState<Tab>('kassa');
-  const [authErr, setAuthErr] = useState('');
+  const role = useStore((s) => s.role);
+  const [scheme, toggleTheme] = useTheme();
+  const [picked, setTab] = useState<Tab>('kassa');
+  const tabs = TABS.filter((t) => t.show(role));
+  // Rol serverdan kelib o'zgarsa — ruxsat yo'q bo'limda qolib ketmaymiz
+  const tab = tabs.some((t) => t.id === picked) ? picked : tabs[0].id;
+  // Boshqa bo'limda "orqaga" — birinchi bo'limga (Kassa) qaytaradi
+  useBack(() => setTab(tabs[0].id), tab !== tabs[0].id, true);
+  const [authErr, setAuthErr] = useState<ApiError | null>(null);
   const [draftId, setDraftId] = useState<number | null>(startDraftId());
   const loaded = useStore((s) => s.loaded);
   const pending = useStore((s) => s.queue.length);
@@ -22,8 +40,8 @@ export function App() {
   const today = useStore((s) => s.today);
 
   useEffect(() => {
-    loadMenu().catch((e) => {
-      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) setAuthErr(e.message);
+    Promise.all([loadRole(), loadMenu()]).catch((e) => {
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) setAuthErr(e);
     });
   }, []);
 
@@ -35,21 +53,26 @@ export function App() {
     return (
       <div className="center-screen">
         <div className="big-emoji">🔒</div>
-        <p>{authErr}</p>
-        <p className="muted">Ilovani Telegram bot orqali oching.</p>
+        <p>{authErr.message}</p>
+        <p className="muted">
+          {authErr.status === 403 ? "Shu ID raqamni oshxona rahbariga yuboring, sizni qo'shib qo'yadi." : 'Ilovani Telegram bot orqali oching.'}
+        </p>
       </div>
     );
   }
 
-  if (!loaded) return <div className="center-screen">Yuklanmoqda...</div>;
+  if (!loaded || !role) return <div className="center-screen">Yuklanmoqda...</div>;
 
   return (
     <div className="app">
       <header className="topbar">
-        <span className="today-sum">Bugun: <b>{fmt(today.total)}</b> · {today.count} chek</span>
+        {role === 'oshpaz' ? <span>👨‍🍳 Oshxona menyusi</span> : <span className="today-sum">Bugun: <b>{fmt(today.total)}</b> · {today.count} chek</span>}
         <span className={`sync ${!online ? 'off' : pending ? 'wait' : 'ok'}`}>
           {!online ? '● offline' : pending ? `● ${pending} kutmoqda` : '● saqlandi'}
         </span>
+        <button className="theme-btn" onClick={toggleTheme} aria-label={scheme === 'dark' ? "Yorug' rejim" : 'Tungi rejim'}>
+          {scheme === 'dark' ? '☀️' : '🌙'}
+        </button>
       </header>
 
       <main className="content">
@@ -57,18 +80,17 @@ export function App() {
         {tab === 'cheklar' && <Cheklar />}
         {tab === 'nasiya' && <Nasiya />}
         {tab === 'menu' && <Menu />}
+        {tab === 'smena' && <ShiftPage />}
         {tab === 'reports' && <Reports />}
       </main>
 
       <nav className="bottom-nav">
-        <button className={tab === 'kassa' ? 'active' : ''} onClick={() => setTab('kassa')}>🧾<span>Kassa</span></button>
-        <button className={tab === 'cheklar' ? 'active' : ''} onClick={() => setTab('cheklar')}>📋<span>Cheklar</span></button>
-        <button className={tab === 'nasiya' ? 'active' : ''} onClick={() => setTab('nasiya')}>📒<span>Nasiya</span></button>
-        <button className={tab === 'menu' ? 'active' : ''} onClick={() => setTab('menu')}>🍽<span>Menyu</span></button>
-        <button className={tab === 'reports' ? 'active' : ''} onClick={() => setTab('reports')}>📊<span>Hisobot</span></button>
+        {tabs.map((t) => (
+          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>{t.icon}<span>{t.label}</span></button>
+        ))}
       </nav>
 
-      {draftId && (
+      {draftId && role !== 'kassir' && (
         <DraftEditor
           draftId={draftId}
           onClose={() => {

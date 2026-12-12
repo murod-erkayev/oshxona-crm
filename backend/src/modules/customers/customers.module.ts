@@ -17,6 +17,7 @@ import { Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 import { DataSource, Repository } from 'typeorm';
 import { TgUser } from '../../auth/telegram-auth';
+import { Roles } from '../../auth/roles';
 import { CurrentUser, TgAuthGuard } from '../../auth/tg-auth.guard';
 import { formatSum } from '../../common/money';
 import { escapeHtml, NotifyService, whoHtml } from '../../common/notify';
@@ -165,11 +166,11 @@ export class CustomersService {
 export class CustomersController {
   constructor(private s: CustomersService) {}
 
-  @Get() list(@Query('archived') archived?: string) { return this.s.list(archived === 'true'); }
-  @Post() create(@Body() dto: CustomerDto) { return this.s.create(dto); }
-  @Get(':id') get(@Param('id', ParseIntPipe) id: number) { return this.s.get(id); }
+  @Roles('kassir') @Get() list(@Query('archived') archived?: string) { return this.s.list(archived === 'true'); }
+  @Roles('kassir') @Post() create(@Body() dto: CustomerDto) { return this.s.create(dto); }
+  @Roles('kassir') @Get(':id') get(@Param('id', ParseIntPipe) id: number) { return this.s.get(id); }
   @Patch(':id') update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateCustomerDto) { return this.s.update(id, dto); }
-  @Post(':id/payments') pay(@Param('id', ParseIntPipe) id: number, @Body() dto: PaymentDto, @CurrentUser() u: TgUser) {
+  @Roles('kassir') @Post(':id/payments') pay(@Param('id', ParseIntPipe) id: number, @Body() dto: PaymentDto, @CurrentUser() u: TgUser) {
     return this.s.pay(id, dto, u);
   }
   @Post('payments/:pid/cancel') cancelPayment(

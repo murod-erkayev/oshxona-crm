@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { api, Category, Customer, MenuItem, OrderPayload } from './api';
+import { api, ApiError, Category, Customer, MenuItem, OrderPayload, Role } from './api';
 import { lineTotal } from './money';
 
 /**
@@ -11,16 +11,15 @@ import { lineTotal } from './money';
 const MENU_KEY = 'ok_menu_v1';
 const QUEUE_KEY = 'ok_queue_v1';
 const TODAY_KEY = 'ok_today_v1';
+const ROLE_KEY = 'ok_role_v1';
 const CUSTOMERS_KEY = 'ok_customers_v1';
-/** Shu vaqt ichida "Bekor qilish" mumkin, chek serverga ketmaydi */
-export const UNDO_MS = 5000;
-
 interface QueuedOrder {
   order: OrderPayload;
-  readyAt: number;
 }
 
 interface State {
+  /** Faqat ko'rinish uchun — haqiqiy ruxsatni server tekshiradi. null — hali noma'lum */
+  role: Role | null;
   categories: Category[];
   items: MenuItem[];
   loaded: boolean;
@@ -53,6 +52,7 @@ const todayKey = new Date().toDateString();
 const savedToday = read(TODAY_KEY, { date: todayKey, total: 0, count: 0 });
 
 let state: State = {
+  role: read<Role | null>(ROLE_KEY, null),
   categories: cachedMenu?.categories ?? [],
   items: cachedMenu?.items ?? [],
   loaded: !!cachedMenu,
@@ -82,6 +82,20 @@ export function useStore<T>(sel: (s: State) => T): T {
   );
 }
 export const getState = () => state;
+
+// ------------------------------------------------------------------ Rol
+export async function loadRole() {
+  try {
+    const { role } = await api.me();
+    write(ROLE_KEY, role);
+    set({ role });
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 401 || e.status === 403)) throw e;
+    // Internet yo'q va rol hali noma'lum — kassa baribir ochilsin
+    if (!state.role) set({ role: 'kassir' });
+  }
+}
+export const isAdmin = (r: Role | null) => r === 'admin' || r === 'superadmin';
 
 // ------------------------------------------------------------------ Menyu
 export async function loadMenu() {
@@ -129,31 +143,25 @@ export async function loadCustomers(): Promise<Customer[]> {
 export function enqueueOrder(order: OrderPayload) {
   const total = order.items.reduce((s, i) => s + lineTotal(i.price, i.halfPrice, i.qty), 0);
   set({
-    queue: [...state.queue, { order, readyAt: Date.now() + UNDO_MS }],
+    queue: [...state.queue, { order }],
     today: { ...state.today, total: state.today.total + total, count: state.today.count + 1 },
   });
-  setTimeout(flush, UNDO_MS + 50);
-}
-
-/** true — chek hali serverga ketmagan edi va navbatdan olib tashlandi */
-export async function undoOrder(id: string, total: number): Promise<void> {
-  const inQueue = state.queue.some((q) => q.order.id === id);
-  if (inQueue) set({ queue: state.queue.filter((q) => q.order.id !== id) });
-  else await api.cancelOrder(id, '↩ Kassada darhol bekor qilindi');
-  set({ today: { ...state.today, total: Math.max(0, state.today.total - total), count: Math.max(0, state.today.count - 1) } });
+  void flush();
 }
 
 let flushing = false;
 export async function flush() {
   if (flushing) return;
-  const ready = state.queue.filter((q) => q.readyAt <= Date.now()).map((q) => q.order);
+  const ready = state.queue.map((q) => q.order);
   if (!ready.length) return;
   flushing = true;
+  let ok = false;
   set({ syncing: true });
   try {
     const r = await api.syncOrders(ready);
     const done = new Set([...r.saved, ...r.skipped]);
     set({ queue: state.queue.filter((q) => !done.has(q.order.id)), online: true, lastError: null });
+    ok = true;
     // Porsiyasi hisoblanadigan ovqat sotilgan bo'lsa — qoldiqni serverdan yangilaymiz
     const tracked = new Set(state.items.filter((i) => i.stock !== null).map((i) => i.id));
     if (r.saved.length && ready.some((o) => o.items.some((i) => i.menuItemId && tracked.has(i.menuItemId)))) {
@@ -164,6 +172,8 @@ export async function flush() {
   } finally {
     flushing = false;
     set({ syncing: false });
+    // Yuborish paytida yangi chek urilgan bo'lsa — kutmasdan uni ham yuboramiz
+    if (ok && state.queue.length) void flush();
   }
 }
 

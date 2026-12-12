@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ServerOrder } from '../lib/api';
 import { fmt, fmtQty, localDate } from '../lib/money';
-import { flush, useStore } from '../lib/store';
+import { flush, isAdmin, useStore } from '../lib/store';
 import { alertDialog, haptic } from '../lib/tg';
 import { ReasonSheet } from '../components/ReasonSheet';
+import { useBack } from '../lib/back';
 
 type Filter = 'all' | 'cash' | 'card' | 'debt';
 
@@ -140,7 +141,9 @@ export function Cheklar() {
 }
 
 function ReceiptSheet({ order: o, no, onCancel, onClose }: { order: ServerOrder; no: number; onCancel: () => void; onClose: () => void }) {
+  useBack(onClose);
   const d = new Date(o.createdAt);
+  const admin = isAdmin(useStore((s) => s.role));
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
@@ -182,7 +185,7 @@ function ReceiptSheet({ order: o, no, onCancel, onClose }: { order: ServerOrder;
 
         <div className="row-btns">
           <button className="btn" onClick={onClose}>Yopish</button>
-          {!o.canceled && <button className="btn btn-danger" onClick={onCancel}>↩ Bekor qilish</button>}
+          {admin && !o.canceled && <button className="btn btn-danger" onClick={onCancel}>↩ Bekor qilish</button>}
         </div>
       </div>
     </div>

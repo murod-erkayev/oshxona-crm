@@ -15,6 +15,7 @@ import { ShiftsModule } from './modules/shifts/shifts.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { AiModule } from './modules/ai/ai.module';
 import { BotModule } from './modules/bot/bot.module';
+import { StaffModule } from './auth/staff.service';
 import { HealthController } from './health.controller';
 import { NotifyModule } from './common/notify';
 import { CustomersModule } from './modules/customers/customers.module';
@@ -47,6 +48,7 @@ const staticRoots = [
     }),
     TypeOrmModule.forFeature(ENTITIES),
     ...staticRoots,
+    StaffModule,
     NotifyModule,
     CategoriesModule,
     MenuModule,

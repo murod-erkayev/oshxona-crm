@@ -1,0 +1,26 @@
+# Ikki manzil: asosiy domen — landing, kassa.DOMEN — bot ichidagi ilova.
+# DOMEN.uz ni o'zingiznikiga almashtiring, keyin:
+#   sudo cp deploy/nginx.conf.example /etc/nginx/sites-available/oshxona
+#   sudo ln -s /etc/nginx/sites-available/oshxona /etc/nginx/sites-enabled/
+#   sudo nginx -t && sudo systemctl reload nginx
+#   sudo certbot --nginx -d DOMEN.uz -d www.DOMEN.uz -d kassa.DOMEN.uz
+server {
+    listen 80;
+    server_name DOMEN.uz www.DOMEN.uz;
+    root /opt/oshxona-kassa/landing;
+    index index.html;
+}
+
+server {
+    listen 80;
+    server_name kassa.DOMEN.uz;
+    client_max_body_size 10m;   # rasm va golos uchun
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 90s;  # AI javobini kutish
+    }
+}

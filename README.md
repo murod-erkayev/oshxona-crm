@@ -7,7 +7,7 @@ Qog'oz o'rniga. Internet uzilsa ham ishlaydi.
 
 | Modul | Nima qiladi |
 |---|---|
-| **Kassa** | ⭐ Bugungi menyu tabi, katta tugmalar, `+½ / −½ / +1`, **uzoq bosish = yarim porsiya**, 🧮 kalkulyator (aralash ovqat: `35000+15000+12000`), 📌 savatni shablon qilib saqlash, 5 soniyalik "↩ Bekor qilish", offline navbat |
+| **Kassa** | ⭐ Bugungi menyu tabi, katta tugmalar, `+½ / −½ / +1`, **uzoq bosish = yarim porsiya**, 🧮 kalkulyator (aralash ovqat: `35000+15000+12000`), 📌 savatni shablon qilib saqlash, to'lovdan oldin tasdiqlash oynasi, offline navbat |
 | **Menyu** | Ovqat qo'shish/tahrirlash/o'chirish (arxiv), rasm (ixtiyoriy), yarim porsiya narxi, porsiya soni (qoldiq), turlar (kategoriya) — o'zlari qo'shadi, ✨ matndan AI orqali qo'shish |
 | **Bot** | 🎤 Ovozli xabar → menyu ("Bugungi menyu qozon kabob 35 ming, sho'rva 30 ming") → tasdiqlash. `/hisobot`, `/excel`, `/xarajat`, `/qarz`, `/backup`, har kuni avtomatik hisobot |
 | **Cheklar** | Kunlik cheklar ro'yxati (◀ kun ▶), naqd/karta/nasiya filtri. Chekni bosish → qaysi ovqat, qaysi vaqt, qanday to'lov. Bekor qilish **faqat sabab bilan** — egasiga botda darhol xabar boradi |
@@ -104,7 +104,15 @@ Shunda initData tekshirilmaydi va `http://localhost:5173` ni oddiy brauzerda och
 ## 🤖 Telegram'ga ulash
 
 1. **@BotFather** → `/newbot` → token oling → `.env` dagi `BOT_TOKEN` ga yozing.
-2. O'zingizning Telegram ID'ingizni bilish: botga `/start` yozing — bot "Sizning ID: ..." deb javob beradi. Shuni `ALLOWED_TG_IDS` ga qo'shing (kassirlar ID'lari ham, vergul bilan).
+2. O'zingizning Telegram ID'ingizni bilish: botga `/start` yozing — bot ID'ni yozadi. Shuni `SUPER_ADMIN_IDS` ga qo'ying. Bo'sh bo'lsa `ALLOWED_TG_IDS` dagi birinchi ID super admin hisoblanadi.
+   Ishchilar `.env` ga yozilmaydi, botdan qo'shiladi: `/start` → **➕ Ishchi qo'shish** → Telegram ID → rol.
+
+   | Rol | Nima qila oladi |
+   |---|---|
+   | Super admin | hammasi + ishchilarni qo'shish/o'chirish |
+   | Admin | kassa, cheklar, nasiya, menyu, hisobot, xarajat, backup |
+   | Kassir | kassa, cheklar, nasiya, smenani yopish. Narx o'zgartirmaydi, chekni bekor qilmaydi |
+   | Oshpaz | menyu, porsiyalar, golos bilan menyu qo'shish |
 3. WebApp **HTTPS** talab qiladi. Lokal sinash uchun:
 
 ```bash
@@ -119,6 +127,7 @@ ngrok http 3000
 - Shu manzilni `.env` dagi `WEBAPP_URL` ga yozing va backend'ni qayta ishga tushiring.
 
 4. Botga `/start` → **🧾 Kassani ochish** tugmasi chiqadi. Chap pastdagi menyu tugmasi ham kassani ochadi.
+5. To'liq ekran: ilova o'zi so'raydi (Telegram 8.0+). Profildagi **Open App** tugmasi uchun @BotFather → Main App → URL'ga `WEBAPP_URL` ni yozing, **Fullscreen** tanlang, Save.
 
 ---
 
@@ -138,9 +147,9 @@ AI natijasi **hech qachon avtomatik saqlanmaydi** — avval ro'yxat ko'rsatiladi
 
 ## 💡 Muhim qarorlar
 
-- **Offline-first.** Chek avval telefon xotirasiga (localStorage) yoziladi, 5 soniyadan keyin fonda serverga ketadi. Internet uzilsa — navbatda turadi, qaytganda yuboriladi. Tepada holat: `● saqlandi / ● 3 kutmoqda / ● offline`.
+- **Offline-first.** Chek avval telefon xotirasiga (localStorage) yoziladi va darhol fonda serverga ketadi. Internet uzilsa — navbatda turadi, qaytganda yuboriladi. Tepada holat: `● saqlandi / ● 3 kutmoqda / ● offline`.
 - **Dublikat yo'q.** Chek UUID'si telefonda yaratiladi; server bir xil ID'ni ikkinchi marta yozmaydi.
-- **Tasdiqlash oynasi yo'q** — o'rniga 5 soniya "↩ Bekor qilish". Navbatda bu tezroq.
+- **To'lovdan oldin tasdiqlash.** Naqd/Karta/Nasiya bosilganda summa va ovqatlar katta oynada chiqadi: "Ha" — chek darhol saqlanadi, kutish yo'q. Keyin faqat admin bekor qila oladi (sabab bilan).
 - **Narx nusxasi.** Har chekda sotilgan paytdagi nom va narx saqlanadi — narx o'zgarsa eski hisobotlar buzilmaydi.
 - **O'chirish = arxiv.** Ovqat bazadan o'chmaydi, "O'chirilgan ovqatlar" dan qaytarsa bo'ladi.
 - **Yarim porsiya:** `qty=1.5` → `narx + yarim_narx`. Yarim narx bo'sh bo'lsa `narx/2`. Formula backend va frontend'da bir xil (`common/money.ts`, `lib/money.ts`).
@@ -157,7 +166,7 @@ npm run backup:restore -- backups/oshxona_2026-12-10_2330.json.gz          # faq
 npm run backup:restore -- backups/oshxona_2026-12-10_2330.json.gz --force  # bazani backup bilan ALMASHTIRADI
 ```
 - `--` — npm'ga "keyingi argumentlar skriptga tegishli" deydi
-- Mock cheklar `ALLOWED_TG_IDS` dagi birinchi ID nomidan yoziladi (yoki `MOCK_TG_ID`)
+- Mock cheklar `SUPER_ADMIN_IDS` (yoki `ALLOWED_TG_IDS`) dagi birinchi ID nomidan yoziladi (yoki `MOCK_TG_ID`)
 - Backup — oddiy JSON.gz: `pg_dump` kerak emas, boshqa serverdagi bo'sh bazaga ham tiklanadi (jadvallar o'zi yaratiladi)
 
 ## ☁️ Serverga (VPS) chiqarish — qisqa yo'riqnoma
@@ -166,7 +175,7 @@ Kompyuter o'chsa kassa ham to'xtaydi, shuning uchun real ishda VPS kerak (Ubuntu
 
 1. Serverda: Docker, Node 22, git o'rnating. Loyihani ko'chiring.
 2. `docker compose up -d` — Postgres.
-3. `backend/.env`: `BOT_TOKEN`, `ALLOWED_TG_IDS`, `WEBAPP_URL=https://kassa.sizningdomen.uz`, **`DEV_AUTH_BYPASS=false`**, `DB_PASS` ni o'zgartiring (compose'da ham).
+3. `backend/.env`: `BOT_TOKEN`, `SUPER_ADMIN_IDS`, `WEBAPP_URL=https://kassa.sizningdomen.uz`, **`DEV_AUTH_BYPASS=false`**, `DB_PASS` ni o'zgartiring (compose'da ham).
 4. Build:
    ```bash
    cd frontend && npm ci && npm run build
@@ -187,7 +196,7 @@ Kompyuter o'chsa kassa ham to'xtaydi, shuning uchun real ishda VPS kerak (Ubuntu
    WantedBy=multi-user.target
    ```
    `sudo systemctl enable --now oshxona` — yoqadi va server qayta yonganda ham o'zi ishga tushadi.
-6. HTTPS: Caddy eng oson — `/etc/caddy/Caddyfile`: `kassa.sizningdomen.uz { reverse_proxy localhost:3000 }` — sertifikatni o'zi oladi.
+6. HTTPS: nginx bo'lsa tayyor namuna — `deploy/nginx.conf.example` (asosiy domen → `landing/`, `kassa.` → bot ilovasi). Yoki Caddy — `/etc/caddy/Caddyfile`: `kassa.sizningdomen.uz { reverse_proxy localhost:3000 }` — sertifikatni o'zi oladi.
 7. Botga `/start` → "🧾 Kassani ochish". Backup har kecha botga keladi — ularni saqlab boring.
 
 ⚠️ Prod'da `DB_SYNC=true` qulay, lekin entity o'zgarganda ustunlar avtomatik o'zgaradi — katta o'zgarishdan oldin `/backup` oling.
@@ -227,7 +236,7 @@ POST   /api/uploads (multipart file)
 - [x] Xarajatlar va foyda
 - [x] Bekor qilingan cheklar nazorati (sabab + egasiga xabar)
 - [x] Porsiya qoldig'i ogohlantirishi, taqqoslash, kunlik backup
-- [ ] Bir nechta rol (kassir / rahbar) — kassir chekni bekor qila olmasin, narx o'zgartira olmasin
+- [x] Rollar: super admin / admin / kassir / oshpaz
 - [ ] Click / Payme alohida to'lov turi
 - [ ] Ovoz bilan sotuv ("2 ta osh, 1 choy, naqd")
 - [ ] Ombor (mahsulot qoldig'i)

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, Customer, CustomerHistoryRow } from '../lib/api';
 import { fmt, parseSum } from '../lib/money';
-import { flush } from '../lib/store';
+import { flush, isAdmin, useStore } from '../lib/store';
 import { alertDialog, haptic } from '../lib/tg';
 import { ReasonSheet } from '../components/ReasonSheet';
+import { useBack } from '../lib/back';
 
 const dt = (iso: string) => {
   const d = new Date(iso);
@@ -89,11 +90,13 @@ export function Nasiya() {
 }
 
 function CustomerSheet({ id, onClose }: { id: number; onClose: () => void }) {
+  useBack(onClose);
   const [d, setD] = useState<{ customer: Customer; debt: number; history: CustomerHistoryRow[] } | null>(null);
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const [cancelRow, setCancelRow] = useState<CustomerHistoryRow | null>(null);
   const [edit, setEdit] = useState(false);
+  const admin = isAdmin(useStore((s) => s.role));
 
   const load = useCallback(() => api.customer(id).then(setD).catch((e) => alertDialog(e.message)), [id]);
   useEffect(() => {
@@ -129,7 +132,7 @@ function CustomerSheet({ id, onClose }: { id: number; onClose: () => void }) {
       <div className="sheet sheet-tall" onClick={(e) => e.stopPropagation()}>
         <div className="receipt-head">
           <h3>📒 {d.customer.name}</h3>
-          <button className="link" onClick={() => setEdit(true)}>✏️</button>
+          {admin && <button className="link" onClick={() => setEdit(true)}>✏️</button>}
         </div>
         {d.customer.phone && (
           <p className="muted">📞 <a href={`tel:${d.customer.phone}`}>{d.customer.phone}</a></p>
@@ -167,7 +170,7 @@ function CustomerSheet({ id, onClose }: { id: number; onClose: () => void }) {
             </div>
             <div className="history-sum">
               <b className={h.kind === 'order' ? 'debt-red' : 'paid-green'}>{h.kind === 'order' ? '+' : '−'}{fmt(h.amount)}</b>
-              {h.kind === 'payment' && !h.canceled && (
+              {admin && h.kind === 'payment' && !h.canceled && (
                 <button className="link small" onClick={() => setCancelRow(h)}>bekor</button>
               )}
             </div>
@@ -192,6 +195,7 @@ function CustomerSheet({ id, onClose }: { id: number; onClose: () => void }) {
 }
 
 function NewCustomer({ customer, onClose, onSaved }: { customer?: Customer; onClose: () => void; onSaved: () => void }) {
+  useBack(onClose);
   const [name, setName] = useState(customer?.name ?? '');
   const [phone, setPhone] = useState(customer?.phone ?? '');
   const [busy, setBusy] = useState(false);

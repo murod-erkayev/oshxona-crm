@@ -1,8 +1,22 @@
-import { Body, Controller, Get, Module, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Module,
+  Param,
+  ParseIntPipe,
+  Post,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Type } from 'class-transformer';
 import { IsArray, IsBoolean, IsInt, IsOptional, IsString, Length, Min, ValidateNested } from 'class-validator';
 import { TgUser } from '../../auth/telegram-auth';
+import { Roles } from '../../auth/roles';
 import { CurrentUser, TgAuthGuard } from '../../auth/tg-auth.guard';
 import { MenuDraft, MenuItem } from '../../database/entities';
 import { CategoriesModule } from '../categories/categories.module';
@@ -29,6 +43,7 @@ export class ApplyDto {
 
 @Controller('ai')
 @UseGuards(TgAuthGuard)
+@Roles('oshpaz')
 export class AiController {
   constructor(private drafts: DraftsService, private stt: SttService) {}
 
@@ -42,6 +57,15 @@ export class AiController {
   @Post('parse')
   parse(@Body() dto: ParseDto, @CurrentUser() u: TgUser) {
     return this.drafts.createFromText(dto.text, u.id);
+  }
+
+  /** WebApp'da mikrofonni bosib turib yozilgan ovoz → matn → qoralama. Fayl saqlanmaydi. */
+  @Post('voice')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
+  async voice(@UploadedFile() file: Express.Multer.File | undefined, @CurrentUser() u: TgUser) {
+    if (!file?.buffer?.length) throw new BadRequestException('Ovoz kelmadi');
+    const text = await this.stt.transcribe(file.buffer, 'voice.wav');
+    return this.drafts.createFromText(text, u.id);
   }
 
   @Get('drafts/:id') get(@Param('id', ParseIntPipe) id: number) { return this.drafts.get(id); }

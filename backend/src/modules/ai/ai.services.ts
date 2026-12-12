@@ -31,6 +31,10 @@ export class SttService {
       method: 'POST',
       headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
       body: form,
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+    }).catch((e) => {
+      this.log.error(`STT xato: ${(e as Error).message}`);
+      throw new BadRequestException("Ovozni tanib bo'lmadi. Qayta urinib ko'ring");
     });
     if (!res.ok) {
       const t = await res.text();
@@ -47,29 +51,35 @@ export class SttService {
     try {
       const text = await gemini(
         [
-          { text: "Bu oshxona kassiri yuborgan o'zbekcha ovozli xabar (menyu yoki xarajatlar). Aytilgan so'zlarni o'zbek lotin yozuvida aniq yozib ber. Narxlarni raqam bilan yoz (\"o'ttiz besh ming\" → \"35 ming\"). Faqat matnni qaytar, izoh qo'shma." },
+          { text: "Bu oshxona kassiri yuborgan o'zbekcha ovozli xabar (menyu yoki xarajatlar). Aytilgan so'zlarni o'zbek lotin yozuvida aniq yozib ber. Narxlarni raqam bilan yoz (\"o'ttiz besh ming\" → \"35 ming\"). Faqat matnni qaytar, izoh qo'shma. Agar gap eshitilmasa, hech narsa o'ylab topma — faqat BOSH deb yoz." },
           { inline_data: { mime_type: mime, data: audio.toString('base64') } },
         ],
-        { temperature: 0 },
+        { temperature: 0, model: process.env.GEMINI_STT_MODEL || 'gemini-3.5-flash-lite', timeoutMs: STT_TIMEOUT_MS },
       );
-      return text.trim();
+      if (!/^\W*BOSH\W*$/.test(text)) return text.trim();
     } catch (e) {
       this.log.error(`Gemini STT xato: ${(e as Error).message}`);
-      throw new BadRequestException("Ovozni tanib bo'lmadi");
+      throw new BadRequestException("Ovozni tanib bo'lmadi. Qayta urinib ko'ring");
     }
+    throw new BadRequestException("Gap eshitilmadi. Mikrofonga yaqinroq gapiring");
   }
 }
 
 // =====================================================================
 // Gemini (Google AI Studio) — bitta yordamchi: matn yoki audio → matn
 // =====================================================================
+/** Javob kelmasa kassir cheksiz kutib qolmasin */
+const AI_TIMEOUT_MS = 30_000;
+/** Gemini ovozga 40 soniyagacha javob beradi (o'lchangan). nginx standart 60 s dan oshmasin. */
+const STT_TIMEOUT_MS = 52_000;
+
 type GeminiPart = { text: string } | { inline_data: { mime_type: string; data: string } };
 
 export async function gemini(
   parts: GeminiPart[],
-  opts: { system?: string; json?: boolean; temperature?: number } = {},
+  opts: { system?: string; json?: boolean; temperature?: number; model?: string; timeoutMs?: number } = {},
 ): Promise<string> {
-  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
+  const model = opts.model || process.env.GEMINI_MODEL || 'gemini-3.5-flash';
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY ?? '', 'content-type': 'application/json' },
@@ -79,8 +89,11 @@ export async function gemini(
       generationConfig: {
         temperature: opts.temperature ?? 0,
         ...(opts.json ? { responseMimeType: 'application/json' } : {}),
+        // Gemini 3 standart holatda uzoq "o'ylaydi" (ovozda 50 soniyagacha). Bu vazifaga kerak emas.
+        ...(/^gemini-3/.test(model) ? { thinkingConfig: { thinkingLevel: 'minimal' } } : {}),
       },
     }),
+    signal: AbortSignal.timeout(opts.timeoutMs ?? AI_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
@@ -147,6 +160,7 @@ export class MenuParserService {
         system,
         messages: [{ role: 'user', content: text }],
       }),
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
     const data = (await res.json()) as { content: { type: string; text?: string }[] };

@@ -14,7 +14,7 @@ import { gunzipSync } from 'zlib';
 import { ENTITIES } from '../database/entities';
 import type { BackupFile } from '../modules/backup/backup.module';
 
-const TABLES = ['categories', 'menu_items', 'customers', 'orders', 'order_items', 'debt_payments', 'expenses', 'shifts', 'menu_drafts'];
+const TABLES = ['categories', 'menu_items', 'customers', 'orders', 'order_items', 'debt_payments', 'expenses', 'shifts', 'menu_drafts', 'staff'];
 const CHUNK = 500;
 
 async function main() {
@@ -46,8 +46,10 @@ async function main() {
   await ds.initialize();
   try {
     await ds.transaction(async (m) => {
-      await m.query(`TRUNCATE TABLE ${TABLES.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY CASCADE`);
-      for (const t of TABLES) {
+      // Eski backup'da yo'q jadvalga (masalan staff) tegmaymiz — ishchilar ro'yxati o'chib ketmasin
+      const present = TABLES.filter((t) => data.tables[t]);
+      await m.query(`TRUNCATE TABLE ${present.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY CASCADE`);
+      for (const t of present) {
         const rows = data.tables[t] ?? [];
         if (!rows.length) continue;
         const cols = Object.keys(rows[0]);

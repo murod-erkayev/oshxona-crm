@@ -32,6 +32,7 @@ import {
 } from 'class-validator';
 import { Between, DataSource, In, IsNull, Not, Repository } from 'typeorm';
 import { TgUser } from '../../auth/telegram-auth';
+import { Roles } from '../../auth/roles';
 import { CurrentUser, TgAuthGuard } from '../../auth/tg-auth.guard';
 import { formatSum, lineTotal } from '../../common/money';
 import { escapeHtml, NotifyService, whoHtml } from '../../common/notify';
@@ -207,12 +208,14 @@ export class OrdersService {
 // ---------------------------------------------------------------- Controller
 @Controller('orders')
 @UseGuards(TgAuthGuard)
+@Roles('kassir')
 export class OrdersController {
   constructor(private s: OrdersService) {}
 
   @Post('sync') sync(@Body() dto: SyncDto, @CurrentUser() user: TgUser) { return this.s.sync(dto.orders, user); }
   @Get() list(@Query('date') date?: string) { return this.s.list(date); }
-  @Post(':id/cancel') cancel(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelDto, @CurrentUser() u: TgUser) {
+  /** Faqat admin */
+  @Roles() @Post(':id/cancel') cancel(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelDto, @CurrentUser() u: TgUser) {
     return this.s.cancel(id, dto.reason, u);
   }
 }

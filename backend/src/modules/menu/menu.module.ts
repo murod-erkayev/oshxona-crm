@@ -17,6 +17,7 @@ import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { Type } from 'class-transformer';
 import { IsArray, IsBoolean, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 import { In, Repository } from 'typeorm';
+import { Roles } from '../../auth/roles';
 import { TgAuthGuard } from '../../auth/tg-auth.guard';
 import { Category, MenuItem } from '../../database/entities';
 
@@ -143,10 +144,11 @@ export class MenuService {
 // ---------------------------------------------------------------- Controller
 @Controller('menu')
 @UseGuards(TgAuthGuard)
+@Roles('oshpaz')
 export class MenuController {
   constructor(private s: MenuService) {}
 
-  @Get('bootstrap') bootstrap() { return this.s.bootstrap(); }
+  @Roles('kassir', 'oshpaz') @Get('bootstrap') bootstrap() { return this.s.bootstrap(); }
   @Get() list(@Query('archived') archived?: string) { return this.s.list(archived === 'true'); }
   @Post() create(@Body() dto: MenuItemDto) { return this.s.create(dto); }
   @Post('today') setToday(@Body() dto: TodayDto) { return this.s.setToday(dto.ids); }

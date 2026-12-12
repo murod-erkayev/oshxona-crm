@@ -8,12 +8,19 @@ interface TgWebApp {
   ready(): void;
   expand(): void;
   disableVerticalSwipes?: () => void;
+  /** Bot API 8.0+ */
+  isVersionAtLeast?: (v: string) => boolean;
+  isFullscreen?: boolean;
+  requestFullscreen?: () => void;
   enableClosingConfirmation(): void;
   disableClosingConfirmation(): void;
+  onEvent?: (event: 'themeChanged', cb: () => void) => void;
   setHeaderColor?: (c: string) => void;
   showAlert(msg: string, cb?: () => void): void;
   showConfirm(msg: string, cb: (ok: boolean) => void): void;
   close(): void;
+  /** Tepadagi "← Orqaga" tugmasi */
+  BackButton?: { show(): void; hide(): void; onClick(cb: () => void): void };
   HapticFeedback?: {
     impactOccurred(style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft'): void;
     notificationOccurred(type: 'error' | 'success' | 'warning'): void;
@@ -36,6 +43,15 @@ export function initTelegram() {
   tg.expand();
   // Kassir tez-tez pastga suradi — ilova yopilib ketmasligi uchun
   tg.disableVerticalSwipes?.();
+  // BotFather'dagi "Fullscreen" faqat Main App (Open App) ga ta'sir qiladi. Menyu tugmasi va
+  // xabardagi tugmadan ochilganda to'liq ekranni ilovaning o'zi so'rashi kerak.
+  if (insideTelegram && tg.isVersionAtLeast?.('8.0') && !tg.isFullscreen) {
+    try {
+      tg.requestFullscreen?.();
+    } catch {
+      /* qo'llamaydigan klient — oddiy oynada qoladi */
+    }
+  }
 }
 
 export const haptic = {

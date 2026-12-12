@@ -4,7 +4,9 @@ import { fmt } from '../lib/money';
 import { setCategories, setItems, upsertItem, useStore } from '../lib/store';
 import { alertDialog, confirmDialog, haptic } from '../lib/tg';
 import { ItemForm } from '../components/ItemForm';
+import { VoiceButton } from '../components/VoiceButton';
 import { DraftEditor } from '../components/DraftEditor';
+import { useBack } from '../lib/back';
 
 export function Menu() {
   const categories = useStore((s) => s.categories);
@@ -127,7 +129,8 @@ function AiBox({ onDraft }: { onDraft: (d: Draft) => void }) {
 
   return (
     <div className="ai-box">
-      <div className="ai-title">✨ Tez qo'shish</div>
+      <div className="ai-title">✨ Golos bilan qo'shish</div>
+      <VoiceButton onDraft={onDraft} />
       <textarea
         className="input"
         rows={2}
@@ -136,7 +139,7 @@ function AiBox({ onDraft }: { onDraft: (d: Draft) => void }) {
         placeholder="Bugungi menyu: qozon kabob 35 ming, sho'rva 30 ming, kompot 5 ming"
       />
       <div className="ai-foot">
-        <small className="muted">🎤 Yoki botga ovozli xabar yuboring</small>
+        <small className="muted">Yoki yozib yuboring. AI turlarga o'zi ajratadi</small>
         <button className="btn btn-primary" disabled={busy || text.trim().length < 3} onClick={go}>
           {busy ? '...' : 'Ajratish'}
         </button>
@@ -146,6 +149,7 @@ function AiBox({ onDraft }: { onDraft: (d: Draft) => void }) {
 }
 
 function CategoryManager({ onClose }: { onClose: () => void }) {
+  useBack(onClose);
   const categories = useStore((s) => s.categories);
   const items = useStore((s) => s.items);
   const [name, setName] = useState('');

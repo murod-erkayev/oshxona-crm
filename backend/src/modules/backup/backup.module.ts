@@ -20,6 +20,7 @@ export const BACKUP_TABLES = [
   'expenses',
   'shifts',
   'menu_drafts',
+  'staff',
 ] as const;
 
 export interface BackupFile {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useBack } from '../lib/back';
 
 const QUICK = ['Xato kiritildi', 'Ikki marta urildi', 'Mijoz qaytardi', "To'lov turi xato"];
 
@@ -12,6 +13,7 @@ export function ReasonSheet({
   onSubmit: (reason: string) => Promise<void> | void;
   onClose: () => void;
 }) {
+  useBack(onClose);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const ok = reason.trim().length >= 2;

@@ -3,9 +3,11 @@ import { api, Customer } from '../lib/api';
 import { fmt } from '../lib/money';
 import { cachedCustomers, loadCustomers } from '../lib/store';
 import { alertDialog } from '../lib/tg';
+import { useBack } from '../lib/back';
 
 /** Kassada "📒 Nasiya" bosilganda: kimning hisobiga yoziladi */
 export function CustomerPicker({ total, onPick, onClose }: { total: number; onPick: (c: Customer) => void; onClose: () => void }) {
+  useBack(onClose);
   const [list, setList] = useState<Customer[]>(cachedCustomers());
   const [q, setQ] = useState('');
   const [adding, setAdding] = useState(false);

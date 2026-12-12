@@ -335,4 +335,28 @@ export class MenuDraft {
   createdAt!: Date;
 }
 
-export const ENTITIES = [Category, MenuItem, Customer, Order, OrderItem, DebtPayment, Expense, Shift, MenuDraft];
+// ---------------------------------------------------------------- Ishchilar
+/** Botdan superadmin qo'shadi. O'chirish = active false (kirish yopiladi, tarix qoladi). */
+@Entity('staff')
+export class Staff {
+  /** Telegram user id */
+  @PrimaryColumn({ type: 'bigint', transformer: numeric })
+  tgId!: number;
+
+  @Column({ length: 80, default: '' })
+  name!: string;
+
+  @Column({ type: 'varchar', length: 12 })
+  role!: 'admin' | 'kassir' | 'oshpaz';
+
+  @Column({ default: true })
+  active!: boolean;
+
+  @Column({ type: 'bigint', transformer: numeric })
+  addedBy!: number;
+
+  @CreateDateColumn({ type: 'timestamptz' })
+  createdAt!: Date;
+}
+
+export const ENTITIES = [Staff, Category, MenuItem, Customer, Order, OrderItem, DebtPayment, Expense, Shift, MenuDraft];

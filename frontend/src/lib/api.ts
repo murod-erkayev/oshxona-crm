@@ -1,6 +1,8 @@
 import { tg } from './tg';
 
 // ------------------------------------------------------------------ Turlar
+export type Role = 'superadmin' | 'admin' | 'kassir' | 'oshpaz';
+
 export interface Category {
   id: number;
   name: string;
@@ -156,7 +158,7 @@ async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
 }
 
 export const api = {
-  me: () => req<{ id: number; first_name?: string }>('GET', '/me'),
+  me: () => req<{ id: number; first_name?: string; role: Role }>('GET', '/me'),
 
   bootstrap: () => req<{ categories: Category[]; items: MenuItem[] }>('GET', '/menu/bootstrap'),
   archived: () => req<MenuItem[]>('GET', '/menu?archived=true'),
@@ -195,6 +197,11 @@ export const api = {
 
   aiStatus: () => req<{ stt: boolean; llm: boolean }>('GET', '/ai/status'),
   parseMenu: (text: string) => req<Draft>('POST', '/ai/parse', { text }),
+  parseVoice: (wav: Blob) => {
+    const f = new FormData();
+    f.append('file', wav, 'voice.wav');
+    return req<Draft>('POST', '/ai/voice', f);
+  },
   draft: (id: number) => req<Draft>('GET', `/ai/drafts/${id}`),
   applyDraft: (id: number, items: DraftItem[], replaceToday: boolean) =>
     req<{ created: number; updated: number }>('POST', `/ai/drafts/${id}/apply`, { items, replaceToday }),

@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { fmt } from '../lib/money';
 import { haptic } from '../lib/tg';
+import { useBack } from '../lib/back';
 
 /**
  * Kalkulyator: menyuda yo'q narsa yoki aralash ovqat uchun.
  * "35000+15000+3000" kabi qo'shib hisoblaydi, natijani savatga bitta qator qilib qo'shadi.
  */
 export function Numpad({ onDone, onClose }: { onDone: (sum: number, name: string) => void; onClose: () => void }) {
+  useBack(onClose);
   const [expr, setExpr] = useState('');
   const [name, setName] = useState('');
 

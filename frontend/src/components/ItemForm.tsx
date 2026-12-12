@@ -3,9 +3,11 @@ import { api, MenuItem, resizeImage } from '../lib/api';
 import { fmt, parseSum } from '../lib/money';
 import { removeItem, upsertItem, useStore } from '../lib/store';
 import { alertDialog, confirmDialog, haptic } from '../lib/tg';
+import { useBack } from '../lib/back';
 
 /** Ovqat qo'shish / tahrirlash. Majburiy: nomi, narxi, kategoriya. Qolgani ixtiyoriy. */
 export function ItemForm({ item, defaultCategoryId, onClose }: { item?: MenuItem; defaultCategoryId?: number; onClose: () => void }) {
+  useBack(onClose);
   const categories = useStore((s) => s.categories);
   const [name, setName] = useState(item?.name ?? '');
   const [price, setPrice] = useState(item ? fmt(item.price) : '');

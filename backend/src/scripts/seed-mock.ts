@@ -104,9 +104,9 @@ function parseArgs() {
 }
 
 function cashierId(): number {
-  const raw = process.env.MOCK_TG_ID || (process.env.ALLOWED_TG_IDS ?? '').split(',')[0];
+  const raw = process.env.MOCK_TG_ID || (process.env.SUPER_ADMIN_IDS || process.env.ALLOWED_TG_IDS || '').split(',')[0];
   const id = Number(raw?.trim());
-  if (!id) throw new Error("Telegram ID topilmadi: .env da ALLOWED_TG_IDS yoki MOCK_TG_ID ni to'ldiring.");
+  if (!id) throw new Error("Telegram ID topilmadi: .env da SUPER_ADMIN_IDS yoki MOCK_TG_ID ni to'ldiring.");
   return id;
 }
 

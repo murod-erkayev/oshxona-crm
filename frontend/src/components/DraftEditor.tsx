@@ -3,12 +3,14 @@ import { api, Draft, DraftItem } from '../lib/api';
 import { fmt, parseSum } from '../lib/money';
 import { loadMenu, useStore } from '../lib/store';
 import { alertDialog, haptic } from '../lib/tg';
+import { useBack } from '../lib/back';
 
 /**
  * AI topgan ro'yxatni tasdiqlash. Hech narsa avtomatik saqlanmaydi —
  * kassir ko'radi, kerak bo'lsa tuzatadi, keyin "Saqlash".
  */
 export function DraftEditor({ draftId, initial, onClose }: { draftId: number; initial?: Draft; onClose: () => void }) {
+  useBack(onClose);
   const categories = useStore((s) => s.categories);
   const [draft, setDraft] = useState<Draft | null>(initial ?? null);
   const [items, setItems] = useState<DraftItem[]>(initial?.items ?? []);

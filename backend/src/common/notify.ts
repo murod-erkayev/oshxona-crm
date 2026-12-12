@@ -1,5 +1,5 @@
 import { Global, Injectable, Logger, Module } from '@nestjs/common';
-import { allowedIds } from '../auth/telegram-auth';
+import { StaffService } from '../auth/staff.service';
 
 /** Bot ishga tushganda o'zini shu yerga ulaydi. Bot bo'lmasa — xabarlar jimgina o'tkazib yuboriladi. */
 export interface NotifySender {
@@ -8,7 +8,7 @@ export interface NotifySender {
 }
 
 /**
- * Egasiga (REPORT_CHAT_IDS, bo'sh bo'lsa ALLOWED_TG_IDS) Telegram xabarlari:
+ * Egasiga (REPORT_CHAT_IDS, bo'sh bo'lsa superadmin va adminlar) Telegram xabarlari:
  * bekor qilingan cheklar, porsiya tugashi, backup.
  * Har qanday moduldan chaqiriladi; bot modulga bog'liqlik (circular import) kerak emas.
  */
@@ -16,6 +16,8 @@ export interface NotifySender {
 export class NotifyService {
   private log = new Logger('Notify');
   private sender?: NotifySender;
+
+  constructor(private staff: StaffService) {}
 
   setSender(s: NotifySender) {
     this.sender = s;
@@ -30,7 +32,7 @@ export class NotifyService {
       .split(',')
       .map((s) => Number(s.trim()))
       .filter(Boolean);
-    return ids.length ? ids : allowedIds();
+    return ids.length ? ids : this.staff.adminIds();
   }
 
   /** Fonda yuboradi, xato bo'lsa faqat log — asosiy amalni to'xtatmaydi */

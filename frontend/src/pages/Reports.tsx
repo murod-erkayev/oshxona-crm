@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, Expense, ShiftCurrent, Summary } from '../lib/api';
 import { fmt, fmtQty, localDate, parseSum } from '../lib/money';
 import { flush, useStore } from '../lib/store';
+import { BarChart, dayBars, hourBars, PayShare } from '../components/Charts';
 import { alertDialog, confirmDialog, haptic } from '../lib/tg';
 
 type Range = 'today' | 'yesterday' | 'week' | 'month' | 'custom';
@@ -65,7 +66,8 @@ export function Reports() {
     }
   };
 
-    const maxHour = Math.max(1, ...(s?.byHour.map((h) => h.sum) ?? [1]));
+  const days = s ? dayBars(s) : [];
+  const maxItem = Math.max(1, ...(s?.items.map((i) => i.sum) ?? []));
 
   return (
     <div className="page">
@@ -118,17 +120,19 @@ export function Reports() {
             <button className="btn btn-primary" onClick={() => send('excel')}>📊 Excel botga</button>
           </div>
 
+          {s.from !== s.to && s.total > 0 && (
+            <div className="card">
+              <h3>{days.length && days[0].title.includes('–') ? "Haftalar bo'yicha" : "Kunlar bo'yicha"}</h3>
+              <BarChart key={`d${from}${to}`} bars={days} bestLabel="Eng ko'p" />
+            </div>
+          )}
+
+          <PayShare s={s} />
+
           {s.byHour.length > 0 && (
             <div className="card">
               <h3>Soatlar bo'yicha</h3>
-              <div className="hours">
-                {s.byHour.map((h) => (
-                  <div key={h.hour} className="hour">
-                    <div className="hour-bar" style={{ height: `${(h.sum / maxHour) * 100}%` }} title={fmt(h.sum)} />
-                    <small>{h.hour}</small>
-                  </div>
-                ))}
-              </div>
+              <BarChart key={`h${from}${to}`} bars={hourBars(s)} bestLabel="Eng gavjum" />
             </div>
           )}
 
@@ -139,7 +143,10 @@ export function Reports() {
               <tbody>
                 {s.items.map((i) => (
                   <tr key={i.name}>
-                    <td>{i.name}</td>
+                    <td>
+                      {i.name}
+                      <i className="item-bar" style={{ width: `${(i.sum / maxItem) * 100}%` }} />
+                    </td>
                     <td className="num">{fmtQty(i.qty)}</td>
                     <td className="num">{fmt(i.sum)}</td>
                   </tr>
@@ -176,18 +183,33 @@ export function Reports() {
   );
 }
 
+/** Kassir uchun: hisobotsiz, faqat smenani yopish */
+export function ShiftPage() {
+  return (
+    <div className="page">
+      <ShiftBox startOpen onClosed={() => undefined} />
+    </div>
+  );
+}
+
 /** Kun oxirida: kassadagi naqdni sanab kiritish, tizim bilan solishtirish */
-function ShiftBox({ onClosed }: { onClosed: () => void }) {
+function ShiftBox({ onClosed, startOpen = false }: { onClosed: () => void; startOpen?: boolean }) {
   const [cur, setCur] = useState<ShiftCurrent | null>(null);
   const [counted, setCounted] = useState('');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
 
   useEffect(() => {
     if (open) api.currentShift().then(setCur).catch((e) => alertDialog(e.message));
   }, [open]);
 
   const close = async () => {
-    const r = await api.closeShift(parseSum(counted));
+    let r;
+    try {
+      await flush(); // navbatdagi cheklar hisobga kirsin
+      r = await api.closeShift(parseSum(counted));
+    } catch (e) {
+      return alertDialog((e as Error).message);
+    }
     const msg =
       r.diff === 0 ? '✅ Kassa to\'g\'ri!' : r.diff > 0 ? `⚠️ Ortiqcha: +${fmt(r.diff)} so'm` : `⚠️ Kam: ${fmt(r.diff)} so'm`;
     alertDialog(`Smena yopildi.\n${msg}`);

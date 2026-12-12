@@ -4,6 +4,7 @@ import { Type } from 'class-transformer';
 import { IsInt, Min } from 'class-validator';
 import { In, MoreThanOrEqual, Repository } from 'typeorm';
 import { TgUser } from '../../auth/telegram-auth';
+import { Roles } from '../../auth/roles';
 import { CurrentUser, TgAuthGuard } from '../../auth/tg-auth.guard';
 import { dayRange, todayStr } from '../../common/time';
 import { DebtPayment, Order, Shift } from '../../database/entities';
@@ -73,6 +74,7 @@ export class ShiftsService {
 
 @Controller('shifts')
 @UseGuards(TgAuthGuard)
+@Roles('kassir')
 export class ShiftsController {
   constructor(private s: ShiftsService) {}
 

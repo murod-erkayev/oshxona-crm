@@ -16,6 +16,7 @@ import {
 import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { IsArray, IsInt, IsOptional, IsString, Length } from 'class-validator';
 import { Repository } from 'typeorm';
+import { Roles } from '../../auth/roles';
 import { TgAuthGuard } from '../../auth/tg-auth.guard';
 import { Category, MenuItem } from '../../database/entities';
 
@@ -89,6 +90,7 @@ export class CategoriesService {
 // ---------------------------------------------------------------- Controller
 @Controller('categories')
 @UseGuards(TgAuthGuard)
+@Roles('oshpaz')
 export class CategoriesController {
   constructor(private s: CategoriesService) {}
 
